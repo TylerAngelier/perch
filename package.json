@@ -3,7 +3,7 @@
   "productName": "Perch",
   "description": "A desktop pull request reviewer for GitHub and Codex.",
   "author": "Tyler Angelier",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT",
   "type": "module",

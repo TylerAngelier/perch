@@ -4,14 +4,14 @@
 
 A macOS app for reviewing GitHub pull requests. Open a PR, read the diff, discuss changes and submit a review without cloning the repo. Start Codex when you want another pair of eyes, or ask it to try a fix in an isolated checkout.
 
-[Build on your Mac](docs/development.md#setup) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Report a bug or suggest a feature](CONTRIBUTING.md)
+[Download for Apple silicon](https://github.com/TylerAngelier/perch/releases/latest) · [Build on your Mac](docs/development.md#setup) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Report a bug or suggest a feature](CONTRIBUTING.md)
 
 ![Peek at the retry policy from a call site in a sample pull request](docs/peek.png)
 
 ## Get started
 
 1. Sign in with the [GitHub CLI](https://cli.github.com/) using `gh auth login` for GitHub.com or `gh auth login --hostname github.example.com` for Enterprise. Use your own domain and confirm the active identity with `gh auth status`.
-2. [Build Perch locally](docs/development.md#setup) and run `npm start`, or install the Apple silicon ZIP if one is available under **Releases**. See [installation and updates](#installation-and-updates) before opening a downloaded build.
+2. [Build Perch locally](docs/development.md#setup) and run `npm start`, or install the Apple silicon ZIP from [Releases](https://github.com/TylerAngelier/perch/releases/latest). See [installation and updates](#installation-and-updates) before opening a downloaded build.
 3. Press **⌘O**, paste a GitHub PR URL or `owner/repo#123`, and press Return. **⌘K** searches commands and open or recent PRs. **?** shows shortcuts.
 4. For optional Codex reviews, install Git and the [Codex CLI](https://developers.openai.com/codex/cli/), then sign in with `codex login`. Settings shows the detected CLI versions.
 
