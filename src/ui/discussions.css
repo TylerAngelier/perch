@@ -1,0 +1,168 @@
+.timeline {
+  width: min(880px, 100%);
+  padding: 24px 30px 75px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.timeline-filters {
+  margin-bottom: 2px;
+  flex-wrap: wrap;
+}
+.timeline-filters .searchbox {
+  min-width: 160px;
+  max-width: 240px;
+}
+.timeline-filters input {
+  font-size: 12px;
+  padding: 5px 0;
+}
+.post-card,
+.thread {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--raised);
+  background: var(--bg);
+  overflow: hidden;
+  min-width: 0;
+}
+.post {
+  padding: 12px 16px 15px;
+}
+.post-meta {
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text);
+}
+.post-meta strong {
+  font-weight: 610;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.post-meta .icon-btn,
+.thread-title .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.post .markdown,
+.post .editor {
+  margin-top: 8px;
+}
+.post-time {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 450;
+  flex-shrink: 1;
+}
+.post-time:hover {
+  color: var(--accent);
+}
+.post + .post,
+.thread-title + .post,
+.diff-context + .post {
+  border-top: 1px solid var(--line);
+}
+.thread.focused,
+.thread.inline:not(.resolved) {
+  border-color: var(--blue-line);
+}
+.thread-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  background: var(--side);
+  font-size: 12px;
+  font-weight: 460;
+}
+.inline:not(.expanded) .thread-title {
+  background: var(--bg);
+}
+.inline:not(.resolved) .thread-title {
+  border-left: 3px solid var(--focus);
+}
+.thread-open {
+  flex: 1;
+  gap: 8px;
+  justify-content: flex-start;
+  min-width: 0;
+  color: var(--secondary);
+}
+.thread-open:hover {
+  color: var(--accent);
+}
+.thread-open .mono {
+  font-size: 12px;
+  font-weight: 510;
+}
+.thread-open strong {
+  font-size: 12px;
+}
+.thread-blurb {
+  font-weight: 435;
+  color: var(--muted);
+}
+.thread-num {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  font-size: 11px;
+  gap: 3px;
+}
+.thread-actions,
+.reply-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--side);
+  border-top: 1px solid var(--line);
+  padding: 9px 13px;
+}
+.reply-form .editor {
+  flex: 1;
+}
+.reply-button {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 430;
+}
+.reply-button:hover {
+  color: var(--secondary);
+  border-color: var(--edge);
+}
+.timeline > .composer {
+  padding-top: 8px;
+}
+.diff-context summary {
+  padding: 7px 16px;
+  color: var(--muted);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+.diff-context pre {
+  max-height: 180px;
+  overflow: auto;
+  font: 11.5px/1.6 var(--mono);
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.diff-context pre span {
+  display: block;
+  white-space: pre;
+  padding-left: 16px;
+}
+.diff-context .add {
+  background: var(--green-bg);
+}
+.diff-context .del {
+  background: var(--red-bg);
+}

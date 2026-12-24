@@ -1,0 +1,18 @@
+{
+  "entry": [
+    "src/main/main.ts",
+    "src/main/preload.ts",
+    "src/main/intelligence/worker.ts",
+    "src/ui/app.tsx",
+    "src/ui/diff/worker.ts",
+    "src/**/*.test.ts",
+    "tests/**/*.test.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/**/*.ts", "*.ts"],
+  "ignoreBinaries": ["gitleaks", "iconutil", "lipo", "openssl"],
+  "ignoreDependencies": [
+    "@fontsource-variable/inter",
+    "@fontsource-variable/jetbrains-mono",
+    "tailwind-merge"
+  ]
+}

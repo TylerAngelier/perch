@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop stop-color="#6198ff"/><stop offset=".54" stop-color="#335ceb"/><stop offset="1" stop-color="#2127a9"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#deecff"/>
+    </linearGradient>
+    <linearGradient id="plume" x1="0" y1=".5" x2="1" y2=".6">
+      <stop stop-color="#addbff"/><stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <path id="plate" d="M512 96C688 96 775 96 832 134Q867 157 890 192C928 249 928 336 928 512C928 688 928 775 890 832Q867 867 832 890C775 928 688 928 512 928C336 928 249 928 192 890Q157 867 134 832C96 775 96 688 96 512C96 336 96 249 134 192Q157 157 192 134C249 96 336 96 512 96Z"/>
+    <filter id="shadow" width="130%" height="135%" x="-15%" y="-15%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0c2345" flood-opacity=".3"/>
+    </filter>
+    <filter id="lift" width="130%" height="140%" x="-15%" y="-15%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#071858" flood-opacity=".18"/>
+    </filter>
+  </defs>
+  <use href="#plate" fill="url(#sky)" filter="url(#shadow)"/>
+  <use href="#plate" stroke="#f5faff" stroke-opacity=".27" stroke-width="5"/>
+  <g filter="url(#lift)">
+    <path fill="url(#plume)" d="M206 536Q204 532 210 532L365 537L508 564L516 640L315 780Q301 788 303 771L324 622Z"/>
+    <path fill="url(#wing)" d="M243 300Q241 289 254 294L535 404L584 314C626 242 733 245 776 314L843 337Q852 341 843 346L778 379C756 555 645 660 477 660Q435 660 408 653Q448 632 482 603C338 557 260 466 243 300Z"/>
+    <circle cx="699" cy="338" r="23" fill="#3156d5"/>
+    <path d="M472 746H732" stroke="#dcefff" stroke-width="46" stroke-linecap="round"/>
+  </g>
+</svg>

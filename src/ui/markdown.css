@@ -1,0 +1,216 @@
+.markdown {
+  font-size: 13px;
+  font-weight: 415;
+  line-height: 1.63;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  min-width: 0;
+  color: var(--text);
+  text-align: left;
+  user-select: text;
+}
+.markdown > * + * {
+  margin-top: 0.82em;
+}
+.markdown:empty {
+  display: none;
+}
+.markdown h1 {
+  font-size: 1.42em;
+}
+.markdown h2 {
+  font-size: 1.23em;
+}
+.markdown h3 {
+  font-size: 1.1em;
+}
+.markdown h4 {
+  font-size: 1em;
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 1.6em;
+}
+.markdown li {
+  margin: 0.28em 0;
+  padding-left: 0.12em;
+}
+.markdown li::marker {
+  color: var(--muted);
+}
+.markdown li p {
+  margin: 0.36em 0;
+}
+.markdown .contains-task-list {
+  list-style: none;
+  padding-left: 0.25em;
+}
+.markdown input[type='checkbox'] {
+  vertical-align: middle;
+  margin: 0 4px 1px 0;
+  opacity: 0.78;
+}
+.markdown blockquote {
+  border-left: 3px solid var(--edge);
+  color: var(--muted);
+  padding-left: 13px;
+}
+.markdown :not(pre) > code,
+.inline-code {
+  background: var(--well);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font: 450 0.91em/1.5 var(--mono);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+.markdown table {
+  display: block;
+  border-collapse: collapse;
+  max-width: 100%;
+  overflow: auto;
+  font-size: 0.96em;
+}
+.markdown th,
+.markdown td {
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+}
+.markdown th,
+.markdown tr:nth-child(2n) {
+  background: var(--side);
+}
+.markdown .inline-link {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  white-space: normal;
+  background: none;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+  font: inherit;
+  cursor: pointer;
+}
+.markdown .inline-link:hover {
+  text-decoration: underline;
+}
+.markdown .inline-link code {
+  background: var(--tint);
+}
+.code-block {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--side);
+}
+.code-block > .spaced {
+  font: 530 11px/1.4 var(--sans);
+  color: var(--muted);
+  background: var(--well);
+  border-bottom: 1px solid var(--line);
+  padding: 1px 4px 1px 11px;
+  min-height: 28px;
+}
+.code-block .icon-btn {
+  height: 24px;
+}
+.code-block pre {
+  padding: 10px 13px;
+  overflow: auto;
+  max-height: 420px;
+  white-space: pre;
+  line-height: 1.6;
+  font: 12px/1.6 var(--mono);
+}
+.code-block pre code {
+  font: inherit;
+}
+.code-block.suggestion pre {
+  background: var(--green-bg);
+}
+.code-block.suggestion > .spaced {
+  color: var(--green);
+}
+.editor {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.editor:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.editor-controls,
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.editor-controls {
+  background: var(--side);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  gap: 1px;
+}
+.editor-controls > button:not(.btn, .icon-btn) {
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 4px 8px;
+  font-weight: 525;
+  color: var(--muted);
+}
+.editor-controls > button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.editor-controls > button.selected {
+  color: var(--text);
+  background: var(--bg);
+  box-shadow:
+    var(--raised),
+    0 0 0 1px var(--border);
+}
+.editor-controls .icon-btn {
+  height: 24px;
+  width: 25px;
+}
+.editor-controls .suggest {
+  color: var(--accent);
+  min-height: 24px;
+}
+.editor textarea,
+.editor textarea:focus-visible {
+  outline: 0;
+  box-shadow: none;
+  border: none;
+  padding: 11px 13px;
+  border-radius: 0;
+  font: 420 13px/1.58 var(--sans);
+  min-height: 58px;
+  max-height: 42vh;
+}
+.editor-preview {
+  min-height: 105px;
+  max-height: 44vh;
+  overflow: auto;
+  padding: 11px 13px;
+}
+.editor-actions {
+  gap: 6px;
+  justify-content: flex-end;
+  padding: 5px 9px 9px;
+  flex-wrap: wrap;
+}
+.editor-actions .sub {
+  font-size: 11px;
+}
+.editor-actions .link {
+  font-size: 12px;
+}
+.editor-actions .btn {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 5px 10px;
+}

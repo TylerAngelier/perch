@@ -1,0 +1,119 @@
+.selection {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--blue-line);
+  box-shadow: var(--raised);
+  border-radius: 9px;
+}
+.selection strong {
+  color: var(--accent);
+  font: 560 12px/1.4 var(--mono);
+  padding: 0 4px;
+}
+.selection .reason {
+  width: 100%;
+  color: var(--muted);
+  padding-left: 3px;
+}
+.draft-card {
+  padding: 10px 14px 14px;
+  border: 1px solid var(--blue-line);
+  border-radius: 10px;
+  background: var(--light);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.draft-card > .row {
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.draft-card .icon-btn {
+  height: 24px;
+  width: 24px;
+}
+.draft-card.note,
+.draft-card.stale {
+  border-color: color-mix(in srgb, var(--orange) 21%, var(--border));
+  background: color-mix(in srgb, var(--orange-bg), var(--bg) 60%);
+}
+.draft-path {
+  color: var(--accent);
+  font: 500 11.5px var(--mono);
+  min-width: 0;
+  gap: 4px;
+  flex-shrink: 1;
+}
+.draft-path:hover {
+  text-decoration: underline;
+}
+.draft-editor {
+  gap: 7px;
+}
+.draft-editor .segment {
+  flex-shrink: 0;
+  background: var(--well);
+}
+.draft-editor .segment button {
+  font-size: 11.5px;
+  padding: 3px 8px;
+}
+.original {
+  padding: 10px 12px;
+  background: var(--well);
+  max-height: 156px;
+  border-radius: 6px;
+  white-space: pre;
+  overflow: auto;
+  font: 12px/1.6 var(--mono);
+  margin: 4px 0;
+}
+.finish h3 {
+  font-size: 13px;
+}
+.finish .draft-card {
+  margin-top: -3px;
+}
+.finish .dialog-content > .stack {
+  gap: 14px;
+}
+.verdicts {
+  display: flex;
+  gap: 8px;
+}
+.verdicts button {
+  flex: 1;
+  min-height: 37px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--secondary);
+}
+.verdicts button.selected {
+  color: var(--accent);
+  background: var(--light);
+  border-color: var(--focus);
+}
+.verdicts button.selected:nth-child(2) {
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: var(--green);
+}
+.verdicts button.selected:last-child {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--red);
+}
+.verdicts button:not(.selected):hover:enabled {
+  background: var(--hover);
+}
+.finish .draft-card > .row {
+  flex-wrap: wrap;
+}
+.finish .draft-path {
+  max-width: 56%;
+}

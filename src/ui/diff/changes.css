@@ -1,0 +1,513 @@
+.diff-layout,
+.diff-area {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.diff-area {
+  flex-direction: column;
+  container-type: inline-size;
+}
+.file-tree {
+  background: var(--side);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  position: relative;
+  min-height: 0;
+  z-index: 5;
+}
+.file-tree-head {
+  padding: 8px 10px 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.file-tree-head .row {
+  gap: 5px;
+}
+.file-tree-head h4 {
+  font-weight: 620;
+  font-size: 12.5px;
+}
+.file-tree-head .progress {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  margin: 3px 4px 10px 0;
+}
+.file-tree-head .progress > div {
+  background: var(--green);
+  height: 100%;
+  transition: width 0.15s;
+}
+.file-tree-head .searchbox {
+  font-size: 12px;
+  padding: 0 7px;
+  gap: 6px;
+  height: 28px;
+}
+.file-tree-head .searchbox input {
+  font-size: 12px;
+  padding: 4px 0;
+}
+.file-tree-head .searchbox kbd {
+  font-size: 10px;
+  min-width: 15px;
+  padding: 1px 3px;
+}
+.file-tree-head .tiny.link {
+  margin: 7px 0 0;
+}
+.tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.tree-line {
+  position: absolute;
+  display: flex;
+  top: 0;
+  left: 0;
+  right: 0;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  padding-right: 7px;
+}
+.tree-label {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 100%;
+  font-size: 12px;
+  gap: 6px;
+  color: var(--secondary);
+  font-weight: 460;
+  letter-spacing: -0.006em;
+}
+.file-label {
+  padding-left: 7px;
+  font-size: 12.5px;
+  gap: 7px;
+  color: var(--text);
+}
+.folder-line svg {
+  color: var(--muted);
+}
+.folder-line .lucide-folder {
+  fill: var(--hover);
+}
+.tree-line:hover,
+.tree-line:focus-within {
+  background: var(--hover);
+}
+.tree-line.is-viewed .file-label {
+  color: var(--muted);
+}
+.tree-line.selected {
+  background: var(--tint);
+}
+.tree-line.selected .file-label {
+  color: var(--accent);
+  font-weight: 580;
+}
+.tree-view {
+  opacity: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.tree-view svg {
+  stroke-width: 2.4;
+}
+.tree-line:hover .tree-view,
+.tree-line:focus-within .tree-view,
+.tree-view.checked {
+  opacity: 1;
+}
+.tree-view.checked,
+.tree-view.checked svg {
+  color: var(--green);
+}
+.tree-view:hover {
+  background: var(--bg);
+  border-color: var(--edge);
+}
+.file-mark {
+  display: grid;
+  place-items: center;
+  font: 540 10.5px var(--mono);
+  min-width: 17px;
+}
+.file-mark > * {
+  grid-area: 1/1;
+}
+.tree-line:hover .file-status:has(+ button),
+.tree-line:focus-within .file-status:has(+ button) {
+  display: none;
+}
+.file-status.added {
+  color: var(--green);
+}
+.file-status.removed {
+  color: var(--red);
+}
+.file-status.modified {
+  color: var(--orange);
+}
+.file-status.renamed {
+  color: var(--purple);
+}
+.empty-filter {
+  padding: 11px;
+}
+.diff-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-width: 0;
+  height: 47px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  z-index: 3;
+}
+.diff-toolbar .compare {
+  font-size: 11.5px;
+}
+.diff-toolbar > .btn.sm {
+  gap: 7px;
+  color: var(--text);
+  min-width: 110px;
+  justify-content: space-between;
+}
+.diff-toolbar .segment button {
+  line-height: 1.35;
+  font-size: 11.5px;
+  padding: 3px 8px;
+}
+.diff-toolbar .compact-actions {
+  gap: 2px;
+}
+.code-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+  position: relative;
+  --diffs-font-family: var(--mono);
+  --diffs-header-font-family: var(--sans);
+  --diffs-font-size: 12.5px;
+  --diffs-line-height: 21px;
+  --diffs-tab-size: 4;
+  --diffs-font-features: 'calt' 0, 'liga' 0;
+  --diffs-bg-override: var(--bg);
+  --diffs-bg-context-gutter-override: var(--side);
+  --diffs-fg-number-override: var(--muted);
+  --diffs-bg-hover-override: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  --diffs-min-number-column-width: 42px;
+}
+.code-view diffs-container {
+  font-variant-ligatures: none;
+  /* Inherited scrollbar colors override Pierre's scrollbar sizing in Chromium.
+     A native 15px scrollbar would exceed the space reserved below each diff. */
+  scrollbar-color: auto;
+}
+.diff-heading {
+  height: 40px;
+  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 480 12px/1.45 var(--sans);
+  padding: 0 11px 0 12px;
+  background: var(--side);
+  color: var(--secondary);
+  min-width: 0;
+  user-select: none;
+}
+.diff-heading .fold {
+  color: var(--muted);
+  width: 19px;
+  height: 30px;
+}
+.diff-heading .fold:hover {
+  color: var(--text);
+}
+.diff-heading .path-btn {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  font: 470 12px/1.5 var(--mono);
+  color: var(--text);
+  min-width: 0;
+  flex-shrink: 1;
+}
+.diff-heading .path-btn strong {
+  font-weight: 580;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diff-heading .path-btn .muted {
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+.diff-heading .path-btn .old-name {
+  margin-right: 6px;
+}
+.diff-heading .copy-path {
+  opacity: 0;
+  width: 20px;
+  height: 22px;
+}
+.diff-heading:hover .copy-path,
+.diff-heading .copy-path:focus-visible {
+  opacity: 1;
+}
+.diff-heading > .grow {
+  min-width: 0;
+  flex: 1;
+}
+.diff-heading .viewed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  white-space: nowrap;
+  font-weight: 490;
+  cursor: pointer;
+  min-width: 62px;
+  color: var(--secondary);
+  margin-left: 6px;
+}
+.diff-heading .viewed input {
+  width: 13px;
+  height: 13px;
+}
+.diff-heading .viewed:has(:checked) {
+  color: var(--green);
+}
+.diff-heading .viewed:has(:checked) input {
+  accent-color: var(--green);
+}
+.diff-heading .icon-btn {
+  height: 24px;
+  width: 24px;
+}
+.diff-heading .delta {
+  font-size: 11px;
+}
+.inlay,
+.file-placeholder,
+.images {
+  font: 400 13px/1.5 var(--sans);
+  font-feature-settings: normal;
+  white-space: normal;
+  color: var(--text);
+  letter-spacing: normal;
+  user-select: text;
+}
+.inlay {
+  padding: 9px 18px 10px 56px;
+  min-width: 0;
+  max-width: 1100px;
+}
+.file-placeholder {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.images {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 20px 22px;
+}
+.image-pair {
+  position: relative;
+  width: 100%;
+  display: flex;
+  gap: 12px;
+}
+.image-panel {
+  text-align: center;
+  flex: 1;
+  min-width: 0;
+}
+.image-preview {
+  display: grid;
+  place-items: center;
+  background: repeating-conic-gradient(var(--well) 0% 25%, var(--bg) 0% 50%) 50%/18px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 15px;
+  overflow: hidden;
+}
+.image-preview img {
+  display: block;
+  max-height: 340px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.image-pair.wipe .image-panel.after {
+  position: absolute;
+  inset: 0;
+}
+.wipe .image-preview {
+  height: 370px;
+}
+@container (max-width:760px) {
+  .inlay {
+    padding-inline: 18px;
+  }
+  .diff-toolbar .segment button svg,
+  .diff-heading .tag {
+    display: none;
+  }
+  .diff-toolbar {
+    gap: 6px;
+  }
+}
+@container (max-width:580px) {
+  .diff-heading {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .diff-heading .viewed span,
+  .diff-heading .delta,
+  .diff-heading .copy-path,
+  .diff-toolbar .compact-actions button:not(:last-child) {
+    display: none;
+  }
+  .diff-heading .viewed {
+    min-width: 15px;
+  }
+  .diff-toolbar .compare {
+    visibility: hidden;
+  }
+  .inlay {
+    padding-inline: 7px;
+  }
+  .diff-toolbar > .btn.sm {
+    min-width: auto;
+  }
+  .diff-toolbar {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  .draft-editor .segment button {
+    font-size: 11px;
+  }
+  .editor-actions .sub {
+    display: none;
+  }
+}
+
+.code-view {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.inlay,
+.images,
+.file-placeholder {
+  contain: inline-size;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+.inlay {
+  padding-inline: 16px;
+}
+@container (max-width:490px) {
+  .inlay .selection {
+    gap: 4px;
+    padding: 6px;
+  }
+  .inlay .btn.sm {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  .inlay .selection .grow,
+  .inlay .draft-editor .segment button svg,
+  .inlay .draft-editor .sub,
+  .inlay .thread-title .icon-btn,
+  .inlay .post-meta .badge {
+    display: none;
+  }
+  .inlay .thread-title {
+    padding-inline: 6px;
+  }
+  .inlay .thread-open {
+    gap: 5px;
+  }
+  .inlay .post {
+    padding: 8px;
+  }
+  .inlay .editor-controls .icon-btn {
+    display: none;
+  }
+  .inlay .draft-editor .row {
+    flex-wrap: wrap;
+  }
+  .inlay .editor-actions {
+    gap: 4px;
+  }
+  .inlay .draft-card > .row {
+    flex-wrap: wrap;
+  }
+}
+@container (max-width:340px) {
+  .inlay .selection .btn.sm svg,
+  .inlay .thread-blurb,
+  .inlay .thread-title .count {
+    display: none;
+  }
+  .inlay .segment {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+  .inlay .thread-actions {
+    flex-wrap: wrap;
+    padding-inline: 6px;
+  }
+  .inlay .thread-actions .reply-button {
+    min-width: 78px;
+  }
+}
+
+.selection .range-link {
+  padding: 4px;
+  color: var(--accent);
+  gap: 2px;
+}
+.range-preview {
+  margin: 0;
+  max-height: 225px;
+  overflow: auto;
+  background: var(--well);
+  border: 1px solid var(--line);
+  font: 12px/1.6 var(--mono);
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+#select-line-range input {
+  font-family: var(--mono);
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}

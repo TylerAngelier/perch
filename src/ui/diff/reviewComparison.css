@@ -1,0 +1,83 @@
+.review-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: none;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  background: var(--tint);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+}
+.review-strip > svg,
+.review-strip .feedback-toggle {
+  color: var(--accent);
+}
+.review-strip .feedback-toggle {
+  font-weight: 600;
+  gap: 4px;
+}
+.comparison-stats {
+  color: var(--secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-stats .delta {
+  margin-left: 10px;
+}
+.review-feedback {
+  border-bottom: 1px solid var(--border);
+  background: var(--side);
+  padding: 10px 16px;
+  font-size: 12px;
+  overflow: auto;
+  max-height: 32%;
+  flex: none;
+}
+.review-feedback > .row strong::first-letter {
+  text-transform: uppercase;
+}
+.review-feedback > .row {
+  margin-bottom: 5px;
+}
+.feedback-row {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 28%) 106px;
+  gap: 12px;
+  text-align: left;
+  align-items: center;
+  padding: 7px 6px;
+  border-radius: 5px;
+}
+.feedback-row:hover {
+  background: var(--hover);
+}
+.feedback-row code {
+  color: var(--secondary);
+  font-size: 11px;
+}
+.feedback-row .badge {
+  justify-self: end;
+}
+.diff-toolbar > .btn.sm:has(.ellipsis) {
+  min-width: 0;
+  flex-shrink: 1;
+}
+@container (max-width:620px) {
+  .review-strip {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .review-strip.active .comparison-stats {
+    display: none;
+  }
+  .feedback-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .feedback-row code {
+    display: none;
+  }
+}
