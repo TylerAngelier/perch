@@ -1,6 +1,6 @@
 # Developing Perch
 
-Perch runs locally on an Apple silicon Mac. Electron owns privileged operations. The sandboxed React renderer talks to it through a typed preload bridge.
+Perch runs locally on an Apple silicon Mac. In the standalone app, Electron owns privileged operations and the sandboxed React renderer uses a typed preload bridge. The [ChatGPT plugin](chatgpt.md) runs the review UI in a sandboxed panel and connects it to a local Node process over MCP.
 
 ## Setup
 
@@ -21,7 +21,10 @@ Use `npm start` for a normal development window with your real GitHub login.
 | `npm run fix` | Applies safe Oxlint fixes and formats first-party code with Prettier. |
 | `npm run check` | Checks the toolchain, formatting, strict TypeScript, type-aware Oxlint with zero warnings, Dependency Cruiser boundaries and Knip. |
 | `npm test` | Runs Node tests in `src` and `tests`, including the real SQLite store, simulated GitHub responses, synthetic Codex sessions and release safeguards. |
-| `npm run test:desktop` | Builds once, exercises the 755-file PR, range selection, incremental reviews, actionable inbox, navigation worker and Electron navigation, switches accounts on two loopback HTTPS hosts, and tests authenticated Git fetch, push and cleanup against a disposable repository. |
+| `npm run test:desktop` | Builds both surfaces, runs the ChatGPT scenarios, exercises the 755-file PR, range selection, incremental reviews, actionable inbox, navigation worker and Electron navigation, switches accounts on two loopback HTTPS hosts, and tests authenticated Git fetch, push and cleanup against a disposable repository. |
+| `npm run test:chatgpt` | Exercises the packaged MCP server over stdio with two loopback GitHub fixtures and renders the panel inside a sandboxed iframe with a simulated ChatGPT host. No ChatGPT installation or real login is used. |
+| `npm run chatgpt:build` | Creates a local marketplace under `dist/chatgpt/` with the bundled UI, server, grammar files, license and notices. |
+| `npm run chatgpt:install` | Rebuilds, registers this checkout’s local marketplace and installs Perch for the current user. Run manually on the intended Mac. |
 | `npm run check:secrets` | Scans the source snapshot with Gitleaks and redacts findings. In a checkout this includes non-ignored new files. It does not scan Git history. |
 | `npm run ready` | Runs all checks, Node tests, the desktop suite and secret scanning. `npm run verify` is an alias. |
 | `npm run release:check` | Packages the working tree in `dist/check`, verifies the ZIP and tests navigation and Enterprise account switching against the extracted executable. |
@@ -72,6 +75,9 @@ The isolated suite uses synthetic reviews and disposable local repositories. No 
 | `src/main/github/`, `git/`, `storage/` | REST and GraphQL, managed Git operations, and per-account SQLite persistence |
 | `src/main/intelligence/`, `src/ui/navigation/` | Structural worker, optional language server, Quick Open, code history and read-only file viewer |
 | `src/main/codex/` | Lazy App Server connection, protocol validation, approvals, tools and history |
+| `src/main/chatgpt/`, `src/shared/contracts/chatgpt.ts` | Plugin entrypoints, account and chat routing, operations available to the panel and tools available to the model |
+| `src/ui/chatgpt/`, `src/ui/surface.ts` | MCP Apps bridge, native chat drafts and links, mounted tools, read-only patch viewer and compact layouts |
+| `plugins/`, `scripts/chatgpt.ts`, `scripts/install-chatgpt.ts` | Local marketplace sources, packaging and installation |
 | `src/ui/shell/`, `inbox/`, `drafts/` | Navigation and commands, saved searches and selection, editing and review submission |
 | `src/ui/diff/`, `codex/` | Pierre CodeView, hydration, range mapping and position, plus the conversation and worktree UI |
 | `vendor/t3/` | [Pinned upstream source and license](../vendor/t3/README.md) |

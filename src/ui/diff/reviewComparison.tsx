@@ -1,3 +1,4 @@
+import { agentName } from '../surface'
 import { useMemo, useState } from 'react'
 import { Bot, ChevronDown, ChevronRight, History, TriangleAlert, X } from 'lucide-react'
 import type { FileList } from '../../shared/domain'
@@ -141,7 +142,7 @@ function PreviousFeedback({ review, list }: { review: SubmittedReview; list: Fil
           }
         >
           <Bot size={14} />
-          Re-review with Codex
+          Re-review with {agentName}
         </button>
         <button type="button" className="link" onClick={() => setCommit()}>
           Full PR

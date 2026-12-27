@@ -1,3 +1,4 @@
+import { inChatGPT } from '../surface'
 import { otherHost } from '../../shared/host'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -48,7 +49,7 @@ export function Palette({ mode, close }: { mode: 'commands' | 'open'; close: () 
           ['symbols', 'Search repository symbols', Search, '⌘ T'],
           ['tree', 'Toggle file tree', PanelLeft, 'B'],
           ['split', 'Switch diff layout', FileDiff, 'S'],
-          ['codex', 'Toggle Codex', MessageSquareCode, 'C'],
+          ['codex', inChatGPT ? 'Ask ChatGPT' : 'Toggle Codex', MessageSquareCode, 'C'],
           ['copyURL', 'Copy pull request URL', ArrowRight, ''],
           ['browser', 'Open PR on GitHub', ArrowUpRight, ''],
         ] as const)
@@ -105,7 +106,7 @@ export function Palette({ mode, close }: { mode: 'commands' | 'open'; close: () 
             : []),
           ...(mode === 'commands'
             ? actions.flatMap(([name, title, icon, info]) =>
-                matches(title)
+                matches(title) && (!inChatGPT || name !== 'workspaces')
                   ? [
                       {
                         name: title,

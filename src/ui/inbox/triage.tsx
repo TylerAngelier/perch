@@ -206,13 +206,14 @@ export function Triage({
           <button
             type="button"
             className={clsx('btn', pinned && 'active')}
+            title="Pinned"
             aria-pressed={pinned}
             onClick={() => setPinned(!pinned)}
           >
             <Pin size={14} />
             Pinned
           </button>
-          <button type="button" className="btn" onClick={() => show(true)}>
+          <button type="button" className="btn" title="Inbox settings" onClick={() => show(true)}>
             <ListFilter size={15} />
             Inbox settings
           </button>

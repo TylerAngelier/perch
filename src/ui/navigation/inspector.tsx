@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { ArrowUpRight, Braces, ChevronLeft, Crosshair, Eye, ListTree, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Location, Lookup, Match } from '../../shared/contracts/navigation'
-import { IconBtn, Loading } from '../components'
+import { IconBtn, Loading, popupBounds } from '../components'
 import { short } from '../core'
 import { Coverage } from './search'
 
@@ -66,25 +66,29 @@ export function Inspector({
     const place = () => {
       const w = box.offsetWidth,
         h = box.offsetHeight
-      const available = window.innerHeight - anchor.bottom - 16
-      box.style.left = Math.max(12, Math.min(anchor.left - 14, window.innerWidth - w - 12)) + 'px'
+      const bounds = popupBounds()
+      const available = bounds.bottom - anchor.bottom - 16
+      box.style.left =
+        Math.max(bounds.left + 12, Math.min(anchor.left - 14, bounds.right - w - 12)) + 'px'
       box.style.top =
         Math.max(
-          12,
+          bounds.top + 12,
           available >= h
             ? anchor.bottom + 5
-            : anchor.top - 5 >= h + 12
-              ? anchor.top - 5 - h
-              : window.innerHeight - h - 12,
+            : anchor.top - 5 >= h + bounds.top + 12
+              ? Math.min(anchor.top - 5, bounds.bottom - 12) - h
+              : bounds.bottom - h - 12,
         ) + 'px'
     }
     const observer = new ResizeObserver(place)
     observer.observe(box)
     window.addEventListener('resize', place)
+    window.addEventListener('perch-theme', place)
     place()
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', place)
+      window.removeEventListener('perch-theme', place)
     }
   }, [anchor])
   const refs = mode === 'references'

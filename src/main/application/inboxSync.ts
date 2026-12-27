@@ -17,7 +17,9 @@ type Reader = {
 type Storage = {
   settings: () => Settings
   queue: () => QueueState | undefined
-  saveQueue: (state: QueueState) => void
+  updateQueue: (
+    update: (saved: QueueState | undefined) => QueueState | undefined,
+  ) => QueueState | undefined
 }
 type Output = {
   changed: () => void
@@ -78,34 +80,76 @@ export class InboxSync {
   view() {
     return workloadView(this.state, Date.now(), !!this.running, this.error)
   }
+  // Other panels may be served by independent processes. Read their last
+  // committed changes on a UI refresh and again inside every write transaction.
+  refreshLocal() {
+    this.configure(this.storage.settings())
+    const saved = this.storage.queue()
+    if (saved?.scope === this.state.scope) {
+      this.state = saved
+    }
+  }
+  private update(change: (latest: QueueState) => boolean, scope = this.state.scope) {
+    const saved = this.storage.updateQueue((prior) => {
+      if (
+        prior &&
+        prior.scope !== scope &&
+        this.state.scope === scope &&
+        scopeOf(this.storage.settings()) !== scope
+      ) {
+        // Another window changed the repository filter while this poll was in flight.
+        return undefined
+      }
+      const state =
+        prior?.scope === scope
+          ? prior
+          : {
+              ...freshQueue(scope),
+              marks: prior?.marks ?? {},
+              // Invalidate outstanding polls even if a filter is later changed back.
+              poll: prior?.poll,
+              appliedPoll: prior?.poll,
+            }
+      return change(state) ? state : undefined
+    })
+    if (saved && saved.scope !== scope) {
+      return false
+    }
+    if (saved) {
+      this.state = saved
+    }
+    return true
+  }
   configure(prefs: Settings) {
     const prior = this.prefs
     this.prefs = prefs
+    const scope = scopeOf(prefs)
+    const changed = scope !== this.state.scope
+    if (changed) {
+      this.update(() => true, scope)
+      this.error = undefined
+    }
     if (!this.enabled) {
       return
     }
-    const scope = scopeOf(prefs)
-    const changed = scope !== this.state.scope
     if (changed || prior.autoRefresh !== prefs.autoRefresh) {
       this.running?.abort()
       this.running = undefined
       this.tried = false
       this.due = 0
-      if (changed) {
-        this.state = { ...freshQueue(scope), marks: this.state.marks }
-        this.storage.saveQueue(this.state)
-        this.error = undefined
-      }
       this.wake()
     } else if (JSON.stringify(prior.triage) !== JSON.stringify(prefs.triage)) {
       this.publish()
     }
   }
   change(input: TriageChange) {
-    const state = { ...this.state, marks: { ...this.state.marks } }
-    updateMark(state, input, Date.now())
-    this.storage.saveQueue(state)
-    this.state = state
+    const applied = this.update((state) => {
+      updateMark(state, input, Date.now())
+      return true
+    })
+    if (!applied) {
+      throw new Error('The inbox scope changed. Refresh before updating this pull request.')
+    }
     this.publish()
     this.schedule()
   }
@@ -114,16 +158,17 @@ export class InboxSync {
       return
     }
     this.timers()
-    if (this.prefs.autoRefresh) {
-      void this.sync()
+    if (this.prefs.autoRefresh || this.dirty) {
+      void this.sync(this.dirty)
     } else {
       this.publish()
       this.schedule()
     }
   }
   afterWrite() {
-    // Never apply a response that started before our own GitHub mutation.
-    if (this.running) {
+    // An idle panel must recheck on resume even with periodic polling disabled.
+    // A running poll predates this mutation and must also be replaced.
+    if (!this.enabled || this.running) {
       this.dirty = true
     } else {
       void this.sync(true)
@@ -149,21 +194,38 @@ export class InboxSync {
       if (this.reader.blockedUntil() > started) {
         throw new Error('GitHub quota is low. Inbox sync will resume after the rate limit resets.')
       }
+      // Allocate the start order atomically across processes. Even two polls
+      // in the same millisecond must agree on which observation is newer.
+      let poll = 0
+      const reserved = this.update((state) => {
+        poll = (state.poll ?? 0) + 1
+        state.poll = poll
+        return true
+      })
+      if (!reserved) {
+        return
+      }
       const { items, warning } = await this.reader.read(this.prefs, this.state, controller.signal, manual)
       if (controller.signal.aborted || this.dirty) {
         return
       }
-      const state = {
-        ...this.state,
-        seen: { ...this.state.seen },
-        marks: structuredClone(this.state.marks),
+      const notices: Array<Delivery> = []
+      const previous = this.state.items
+      // Reconcile against the latest pins, snoozes and deduplication ledger.
+      // Never let a slow response replace a newer completed GitHub observation.
+      const applied = this.update((state) => {
+        if ((state.appliedPoll ?? 0) >= poll) {
+          return false
+        }
+        state.appliedPoll = poll
+        notices.push(...reconcile(state, items, this.prefs.triage, started, Date.now(), warning))
+        return true
+      })
+      if (!applied) {
+        return
       }
-      const notices = reconcile(state, items, this.prefs.triage, started, Date.now(), warning)
       this.unchanged =
-        JSON.stringify(state.items) === JSON.stringify(this.state.items) ? this.unchanged + 1 : 0
-      // Commit the deduplication ledger before any native side effect.
-      this.storage.saveQueue(state)
-      this.state = state
+        JSON.stringify(this.state.items) === JSON.stringify(previous) ? this.unchanged + 1 : 0
       this.errors = 0
       this.error = undefined
       for (const n of notices) {
@@ -195,11 +257,15 @@ export class InboxSync {
     this.output.changed()
   }
   private timers() {
-    const state = { ...this.state, marks: structuredClone(this.state.marks) }
-    const { notices, changed } = releaseTimers(state, Date.now(), this.prefs.triage)
+    let changed = false
+    const notices: Array<Delivery> = []
+    this.update((state) => {
+      const result = releaseTimers(state, Date.now(), this.prefs.triage)
+      changed = result.changed
+      notices.push(...result.notices)
+      return changed
+    })
     if (changed) {
-      this.storage.saveQueue(state)
-      this.state = state
       for (const n of notices) {
         this.output.notify(n)
       }

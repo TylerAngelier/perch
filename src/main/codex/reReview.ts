@@ -65,7 +65,7 @@ export class ReReview {
     path?: string,
   ) {
     const known = path && this.scopes.get(id)
-    const data = known ? undefined : await activity(api, ref)
+    const data = known ? undefined : await activity(api, ref, 'submitted')
     const review = myReviews(data).find((r) => r.id === reviewId)
     const scope = known || reviewScope(review)
     if (!scope) {

@@ -48,6 +48,8 @@ export type Marker = z.infer<typeof marker>
 
 export const queueState = z.object({
   scope: z.string(),
+  poll: z.int().nonnegative().optional(),
+  appliedPoll: z.int().nonnegative().optional(),
   synced: z.number().optional(),
   since: z.number().optional(),
   items: z.array(signal),

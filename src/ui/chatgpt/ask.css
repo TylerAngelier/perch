@@ -1,0 +1,108 @@
+.perch-ask .dialog-content {
+  padding: 14px 18px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.perch-ask textarea.input {
+  display: block;
+  width: 100%;
+  height: clamp(125px, 34vh, 340px);
+  padding: 12px;
+  resize: vertical;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  user-select: text;
+}
+.perch-ask textarea.input.question {
+  height: clamp(75px, 12vh, 112px);
+}
+.perch-ask p {
+  margin: 0;
+}
+.perch-ask footer {
+  flex-wrap: wrap;
+}
+.share-context {
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.share-context summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 10px 12px;
+  color: var(--secondary);
+}
+.share-context summary::-webkit-details-marker {
+  display: none;
+}
+.share-context summary svg:first-child {
+  color: var(--accent);
+}
+.share-context[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.share-context textarea.input.context {
+  height: clamp(100px, 22vh, 240px);
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg);
+}
+
+.linked-chats {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  max-height: 140px;
+  overflow: auto;
+  color: var(--secondary);
+}
+.linked-chats > button {
+  justify-self: start;
+}
+.chat-row {
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+.chat-row .linked-chats {
+  flex-basis: 100%;
+  padding-left: min(29px, 3vw);
+  grid-template-columns: minmax(0, 1fr);
+  max-height: none;
+}
+.chat-row > button.row {
+  text-align: left;
+  gap: 12px;
+}
+.chat-row .pr-title,
+.chat-row .pr-meta {
+  display: block;
+}
+@container perch (max-width: 770px) {
+  .review-nav .resume-review span {
+    display: none;
+  }
+  .review-nav .resume-review {
+    padding-inline: 5px;
+  }
+}
+@container perch (max-width: 470px) {
+  .chat-row {
+    padding-inline: 12px 6px;
+  }
+  .chat-row > button.row {
+    gap: 6px;
+  }
+  .chat-row .resume-review {
+    padding-inline: 5px;
+  }
+  .review-nav .resume-review + .toggle-chat {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 8px;
+  }
+}

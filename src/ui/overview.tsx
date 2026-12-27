@@ -1,3 +1,4 @@
+import { agentName } from './surface'
 import { useState } from 'react'
 import {
   AlertTriangle,
@@ -138,7 +139,7 @@ export function Overview() {
               </span>
               <span className="grow" />
               <IconBtn
-                label="Ask Codex about description"
+                label={'Ask ' + agentName + ' about description'}
                 icon={PanelRight}
                 size={15}
                 onClick={() =>

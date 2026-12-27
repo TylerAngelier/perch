@@ -7,10 +7,17 @@ const writeSchema = z.discriminatedUnion('type', [
     type: z.literal('submit'),
     head: shaSchema,
     summary: z.string().max(65_000),
+    summaryRevision: z.uuid().optional(),
     verdict: verdictSchema,
     draftRevisions: z.array(z.uuid()).max(500),
   }),
-  z.object({ type: z.literal('post'), head: shaSchema, body: textBody, anchor: lineSchema.optional() }),
+  z.object({
+    type: z.literal('post'),
+    head: shaSchema,
+    body: textBody,
+    anchor: lineSchema.optional(),
+    draft: z.object({ id: z.uuid(), revision: z.uuid() }).optional(),
+  }),
   z.object({ type: z.literal('reply'), threadId: uid, body: textBody }),
   z.object({ type: z.literal('resolve'), threadId: uid, resolved: z.boolean() }),
   z.object({

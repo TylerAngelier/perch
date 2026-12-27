@@ -37,6 +37,7 @@ export const reviewComparison = z.object({
 export const draftSchema = z.object({
   noteComparison: reviewComparison.optional(),
   id: z.string().uuid().optional(),
+  revision: z.uuid().optional(),
   head: shaSchema,
   anchor: lineSchema.optional(),
   body: textBody,

@@ -1,3 +1,4 @@
+import { agentName } from './surface'
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
@@ -108,7 +109,7 @@ function JobLog({ id, name }: { id: number; name: string }) {
           }
         >
           <PanelRight size={13} />
-          Ask Codex
+          Ask {agentName}
         </button>
       </div>
       <pre ref={area}>{filtered || 'No matching log lines.'}</pre>
@@ -193,7 +194,7 @@ function CheckRow({ check: c }: { check: Check }) {
           />
         )}
         <IconBtn
-          label="Ask Codex about this check"
+          label={'Ask ' + agentName + ' about this check'}
           icon={PanelRight}
           size={15}
           onClick={() =>

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ReReview } from './reReview'
 import { patchSelection } from '../../shared/patch'
 import { lineSchema, textBody, uid } from '../../shared/domain'
-import type { AgentQuestion, Ref } from '../../shared/domain'
+import type { AgentQuestion, Ref, Anchor } from '../../shared/domain'
 import type { GitHubHTTP } from '../github/http'
 import type { Files } from '../github/files'
 import type { Publisher } from '../application/publisher'
@@ -109,87 +109,98 @@ export class ReviewTools {
   get host() {
     return this.api.host
   }
+  async addDraft(ref: Ref, head: string, anchor: Anchor, body: string, base?: string) {
+    const pr = await this.publisher.validate(ref, head, [anchor])
+    if (base && base !== pr.base.sha) {
+      throw new Error('The base changed. Refresh the pull request before drafting.')
+    }
+    const { files } = await this.files.list(ref, pr.head.sha, pr.base.sha)
+    const patch = files.find((f) => f.path === anchor.path)?.patch || ''
+    const result = this.store.agentDraft(ref, {
+      kind: 'comment',
+      head,
+      body,
+      anchor,
+      code: patchSelection(patch, anchor),
+    })
+    if (!result.exists) {
+      this.notify(ref)
+    }
+    return result
+  }
+  async context(ref: Ref, head: string, raw: unknown, source: 'worktree' | 'panel') {
+    const { section, offset, path, jobId, reviewId } = inputSchema.parse(raw)
+    let data: unknown
+    if (section === 'sinceReview') {
+      data = await this.reReview.read(this.api, this.files, ref, head, offset, reviewId, path)
+    } else if (section === 'drafts') {
+      if (source === 'panel') {
+        throw new Error('Local review text is private to the Perch panel.')
+      }
+      const drafts = this.store.local(ref).drafts
+      data = {
+        summary: drafts.summary,
+        comments: drafts.comments.filter((d) => d.kind === 'comment'),
+      }
+    } else {
+      const p = await pull(this.api, ref, 'submitted')
+      if (source === 'panel' && p.head !== head) {
+        throw new Error('The pull request advanced. Load the latest revision in Perch and ask again.')
+      }
+      if (section === 'overview') {
+        data = source === 'panel' ? p : { ...p, workspaceHead: head, stale: head !== p.head }
+      } else if (section === 'discussions') {
+        data = await activity(this.api, ref, 'submitted')
+      } else if (section === 'checks' || section === 'job') {
+        const ci = await checks(this.api, ref, p.head)
+        if (section === 'job') {
+          if (!jobId || !ci.checks.some((c) => c.jobId === jobId)) {
+            throw new Error('Choose a job from the current PR checks.')
+          }
+          data = await jobLog(this.api, ref, jobId)
+        } else {
+          data = ci
+        }
+      } else {
+        if (p.head !== head) {
+          throw new Error('The pull request advanced. Ask the user to update the worktree.')
+        }
+        const { files, truncated } = await this.files.list(ref, p.head, p.base)
+        if (section === 'files') {
+          data = { files: files.map(({ patch, ...f }) => f), truncated }
+        } else {
+          const f = files.find((f) => f.path === path)
+          if (!f) {
+            throw new Error('Provide the full relative path of one changed file.')
+          }
+          data =
+            f.patch ||
+            (source === 'panel'
+              ? 'GitHub omitted the patch. Inspect the file in Perch.'
+              : 'GitHub omitted this patch. Inspect the file in the worktree.')
+        }
+      }
+    }
+    const text = typeof data === 'string' ? data : JSON.stringify(data)
+    const end = offset + 28_000
+    return reply(
+      true,
+      text.slice(offset, end) +
+        (text.length > end ? '\n[Truncated. Continue with offset ' + end + ']' : ''),
+    )
+  }
   async invoke(ref: Ref, head: string, tool: string, raw: unknown, ask: Ask) {
     try {
       const args = z.record(z.string(), z.unknown()).parse(raw)
       if (tool === 'perch_context') {
-        const { section, offset, path, jobId, reviewId } = inputSchema.parse(args)
-        let data: unknown
-        if (section === 'sinceReview') {
-          data = await this.reReview.read(this.api, this.files, ref, head, offset, reviewId, path)
-        } else if (section === 'drafts') {
-          const drafts = this.store.local(ref).drafts
-          data = {
-            summary: drafts.summary,
-            comments: drafts.comments.filter((d) => d.kind === 'comment'),
-          }
-        } else {
-          const p = await pull(this.api, ref)
-          if (section === 'overview') {
-            data = { ...p, workspaceHead: head, stale: head !== p.head }
-          } else if (section === 'discussions') {
-            data = await activity(this.api, ref)
-          } else if (section === 'checks' || section === 'job') {
-            const ci = await checks(this.api, ref, p.head)
-            if (section === 'job') {
-              if (!jobId || !ci.checks.some((c) => c.jobId === jobId)) {
-                throw new Error('Choose a job from the current PR checks.')
-              }
-              data = await jobLog(this.api, ref, jobId)
-            } else {
-              data = ci
-            }
-          } else {
-            if (p.head !== head) {
-              throw new Error('The pull request advanced. Ask the user to update the worktree.')
-            }
-            const { files, truncated } = await this.files.list(ref, p.head, p.base)
-            if (section === 'files') {
-              data = { files: files.map(({ patch, ...f }) => f), truncated }
-            } else {
-              const f = files.find((f) => f.path === path)
-              if (!f) {
-                throw new Error('Provide the full relative path of one changed file.')
-              }
-              data = f.patch || 'GitHub omitted this patch. Inspect the file in the worktree.'
-            }
-          }
-        }
-        const text = typeof data === 'string' ? data : JSON.stringify(data)
-        const end = offset + 28_000
-        return reply(
-          true,
-          text.slice(offset, end) +
-            (text.length > end ? '\n[Truncated. Continue with offset ' + end + ']' : ''),
-        )
+        return await this.context(ref, head, args, 'worktree')
       }
       const body = textBody.parse(args.body)
       if (tool === 'perch_draft') {
-        const anchor = lineSchema.parse(args)
-        const pr = await this.publisher.validate(ref, head, [anchor])
-        const all = this.store.local(ref).drafts.comments
-        if (
-          all.some(
-            (d) =>
-              d.kind === 'comment' &&
-              d.head === head &&
-              d.anchor?.path === anchor.path &&
-              d.anchor.line === anchor.line &&
-              d.anchor.side === anchor.side &&
-              d.anchor.startLine === anchor.startLine &&
-              d.body === body,
-          )
-        ) {
+        const { id, exists } = await this.addDraft(ref, head, lineSchema.parse(args), body)
+        if (exists) {
           return reply(true, 'An identical draft already exists.')
         }
-        const { files } = await this.files.list(ref, pr.head.sha, pr.base.sha)
-        const patch = files.find((f) => f.path === anchor.path)?.patch || ''
-        const id = this.store.draft(
-          ref,
-          { kind: 'comment', head, body, anchor, code: patchSelection(patch, anchor) },
-          'codex',
-        )
-        this.notify(ref)
         return reply(
           true,
           'Saved local draft ' + id + '. The user can edit and submit it from Finish review.',
@@ -212,7 +223,7 @@ export class ReviewTools {
         }
         await this.publisher.validate(ref, head, anchor ? [anchor] : [])
         const discussion = thread
-          ? (await activity(this.api, ref)).threads.find((t) => t.id === thread)
+          ? (await activity(this.api, ref, 'submitted')).threads.find((t) => t.id === thread)
           : undefined
         if (thread && !discussion) {
           throw new Error('That discussion could not be found on this PR.')

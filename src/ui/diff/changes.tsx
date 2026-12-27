@@ -1,3 +1,4 @@
+import { extension, inChatGPT, useEffectiveTheme } from '../surface'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CodeView, WorkerPoolContextProvider } from '@pierre/diffs/react'
 import type { CodeViewProps } from '@pierre/diffs/react'
@@ -36,7 +37,10 @@ import { useNavigation } from '../navigation/navigation'
 import './changes.css'
 
 const pool = {
-  workerFactory: () => new Worker(new URL('/worker.js', window.location.href), { type: 'module' }),
+  workerFactory: () =>
+    extension?.worker
+      ? new Worker(extension.worker)
+      : new Worker(new URL('/worker.js', window.location.href), { type: 'module' }),
   poolSize: 2,
 }
 const highlighter: WorkerInitializationRenderOptions = {
@@ -51,9 +55,13 @@ type Options = NonNullable<CodeViewProps<Inlay, undefined>['options']>
 
 export function Changes() {
   const { pr, scope } = useReview()
+  const workspace = <Workspace key={key(pr) + ':' + revisionKey(pr.head, pr.base, scope)} />
+  if (inChatGPT && !extension?.worker) {
+    return workspace
+  }
   return (
     <WorkerPoolContextProvider poolOptions={pool} highlighterOptions={highlighter}>
-      <Workspace key={key(pr) + ':' + revisionKey(pr.head, pr.base, scope)} />
+      {workspace}
     </WorkerPoolContextProvider>
   )
 }
@@ -105,14 +113,16 @@ function NoChanges({ nav }: { nav: Navigation }) {
   )
 }
 function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
-  const { pr, refId, local, files, tab, scope, jump, setCommit, newer } = useReview()
+  const { pr, refId, local, files, tab, scope, jump, setCommit, newer, activeFileRef } = useReview()
   const { prefs, save, inbox, toast, profile } = useApp()
+  const theme = useEffectiveTheme(prefs.theme)
   const layout = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(window.innerWidth < 880)
   const [wideTree, showWide] = useState(true)
   const [smallTree, showSmall] = useState(false)
   const tree = compact ? smallTree : wideTree
   const setTree = compact ? showSmall : showWide
+  const overlay = () => inChatGPT && (layout.current?.clientWidth ?? window.innerWidth) <= 720
   useLayoutEffect(() => {
     if (!layout.current) {
       return
@@ -183,6 +193,13 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
     collapsed,
   })
   const { viewer, stored, current, currentRef, onScroll } = position
+  // Saved positions are shared between panels. Only this viewer knows what is on screen.
+  useLayoutEffect(() => {
+    activeFileRef.current = nav.covered ? undefined : current
+    return () => {
+      activeFileRef.current = undefined
+    }
+  }, [activeFileRef, current, nav.covered])
   const { stepFile, stepHunk, selectFile, navigate } = useDiffNavigation({
     list,
     sources,
@@ -222,7 +239,7 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
     () => ({
       ...nav.tokens,
       theme: { light: 'github-light', dark: 'github-dark' },
-      themeType: prefs.theme,
+      themeType: theme,
       diffStyle: prefs.style,
       lineDiffType: 'word-alt',
       diffIndicators: 'classic',
@@ -272,7 +289,7 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
       },
     }),
     [
-      prefs.theme,
+      theme,
       prefs.style,
       prefs.wrap,
       allLines,
@@ -370,7 +387,9 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
         find()
         break
       case 'diffEscape':
-        if (finder) {
+        if (tree && overlay()) {
+          setTree(false)
+        } else if (finder) {
           viewer.current?.closeSearch()
         } else if (highlight || chosen) {
           clear()
@@ -386,7 +405,12 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
         <Tree
           items={list.files}
           current={current}
-          select={selectFile}
+          select={(path) => {
+            if (overlay()) {
+              setTree(false)
+            }
+            selectFile(path)
+          }}
           view={view}
           hide={() => setTree(false)}
         />

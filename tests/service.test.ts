@@ -147,13 +147,27 @@ await test('ordinary browsing, local drafts and review publishing need neither a
       anchor: { path, line: 1, side: 'RIGHT' },
     },
   })
-  await call('summary', { ref, head, summary: 'Done', verdict: 'COMMENT' })
+  const summaryRevision = await call('summary', { ref, head, summary: 'Done', verdict: 'COMMENT' })
   const receipt = await call('publish', {
     ref,
-    action: { type: 'submit', head, draftRevisions: [id], summary: 'Done', verdict: 'COMMENT' },
+    action: {
+      type: 'submit',
+      head,
+      draftRevisions: [id],
+      summary: 'Done',
+      summaryRevision,
+      verdict: 'COMMENT',
+    },
   })
   assert.equal(receipt.url, reviewURL)
-  assert.deepEqual((await call('local', ref)).drafts, { comments: [], verdict: 'COMMENT', summary: '' })
+  const after = (await call('local', ref)).drafts
+  assert.ok(after.summaryRevision && after.summaryRevision !== summaryRevision)
+  assert.deepEqual(after, {
+    comments: [],
+    verdict: 'COMMENT',
+    summary: '',
+    summaryRevision: after.summaryRevision,
+  })
   assert.deepEqual(svc.store.workspaces(), [])
   assert.equal(ensure.mock.callCount(), 0)
   assert.equal(start.mock.callCount(), 0)

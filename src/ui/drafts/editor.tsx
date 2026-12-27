@@ -1,3 +1,4 @@
+import { agentName } from '../surface'
 import { useState } from 'react'
 import {
   AlertTriangle,
@@ -12,6 +13,7 @@ import {
 import { clsx } from 'clsx'
 import { canAnchor } from '../../shared/patch'
 import type { Anchor, ChangedFile, Draft } from '../../shared/domain'
+import { draftRevision } from '../../shared/domain'
 import { call } from '../api'
 import { basename, rangeName, short, useApp, useComposer, useTask } from '../core'
 import { codeAttachment, useReview } from '../reviewContext'
@@ -119,7 +121,7 @@ export function Selection({
             }}
           >
             <PanelRight size={13} />
-            Ask Codex
+            Ask {agentName}
           </button>
           {scope.kind === 'since-review' && canonical && (
             <button
@@ -182,7 +184,7 @@ function DraftEditor({
     canAnchor(scope, path, anchor)
   const draftKey = [
     'inline',
-    d?.id || '',
+    d ? draftRevision(d) : '',
     head,
     data.kind || d?.kind || '',
     JSON.stringify(anchor || {}),
@@ -200,6 +202,7 @@ function DraftEditor({
           ref: refId,
           draft: {
             id: d?.id,
+            revision: d && draftRevision(d),
             anchor,
             head,
             body: body.trim(),
@@ -236,10 +239,16 @@ function DraftEditor({
       return
     }
     void run(async () => {
-      const result = await call('publish', { ref: refId, action: { type: 'post', anchor, head, body } })
-      if (d) {
-        await call('drop', { ref: refId, id: d.id })
-      }
+      const result = await call('publish', {
+        ref: refId,
+        action: {
+          type: 'post',
+          anchor,
+          head,
+          body,
+          draft: d && { id: d.id, revision: draftRevision(d) },
+        },
+      })
       write('')
       close()
       toast(result.message)

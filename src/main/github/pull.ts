@@ -13,14 +13,20 @@ import {
 import type { GitHubHTTP } from './http'
 import { GitHubError, pullPath, repoPath, login, issuePath } from './http'
 import type { Ref, Pull, Commit, MergeMethod, Post, Conversation, Activity } from '../../shared/domain'
+import { isSubmittedReviewState } from '../../shared/reviews'
 import { message } from '../system'
 
+type ReviewVisibility = 'all' | 'submitted'
 const extra = `viewerCanUpdate reviewDecision mergeStateStatus
   suggestedReviewers{reviewer{login}}
   commits(last:1){nodes{commit{statusCheckRollup{state}}}}
   closingIssuesReferences(first:50){nodes{title number url}}
   latestReviews(first:60){nodes{author{login} state}}`
-export async function pull(api: GitHubHTTP, ref: Ref): Promise<Pull> {
+export async function pull(
+  api: GitHubHTTP,
+  ref: Ref,
+  visibility: ReviewVisibility = 'all',
+): Promise<Pull> {
   const [pr, meta] = await Promise.all([
     api.get(pullPath(ref)).then((raw) => decode(pullDetails, raw, 'pull request')),
     api
@@ -95,9 +101,9 @@ export async function pull(api: GitHubHTTP, ref: Ref): Promise<Pull> {
     suggested: (meta?.suggestedReviewers || [])
       .map((v) => v.reviewer?.login)
       .filter((name): name is string => Boolean(name)),
-    reviewers: (meta?.latestReviews?.nodes || []).map(
-      (v) => login(v.author) + ' · ' + v.state.toLowerCase().replaceAll('_', ' '),
-    ),
+    reviewers: (meta?.latestReviews?.nodes || [])
+      .filter((v) => visibility === 'all' || isSubmittedReviewState(v.state))
+      .map((v) => login(v.author) + ' · ' + v.state.toLowerCase().replaceAll('_', ' ')),
     links: meta?.closingIssuesReferences?.nodes || [],
   }
 }
@@ -117,7 +123,7 @@ export async function commits(api: GitHubHTTP, ref: Ref): Promise<Array<Commit>>
   }))
 }
 const postFields = 'id databaseId author{login} body createdAt url viewerCanUpdate viewerCanDelete'
-const inlineFields = postFields + ' diffHunk originalCommit{oid} pullRequestReview{id}'
+const inlineFields = postFields + ' state diffHunk originalCommit{oid} pullRequestReview{id}'
 const threadFields = `id path diffSide line startLine originalLine originalStartLine isOutdated isResolved viewerCanResolve viewerCanUnresolve resolvedBy{login}
  comments(first:20){nodes{${inlineFields}} pageInfo{hasNextPage endCursor}}`
 function post(p: z.infer<typeof postRow>, kind: Post['kind']): Post {
@@ -140,7 +146,11 @@ function post(p: z.infer<typeof postRow>, kind: Post['kind']): Post {
   }
 }
 const activityPage = z.object({ nodes: z.array(z.unknown()), pageInfo })
-export async function activity(api: GitHubHTTP, ref: Ref): Promise<Activity> {
+export async function activity(
+  api: GitHubHTTP,
+  ref: Ref,
+  visibility: ReviewVisibility = 'all',
+): Promise<Activity> {
   let incompleteReviews = false
   const warnings: Array<string> = []
   const threads: Array<Conversation> = [],
@@ -164,7 +174,10 @@ export async function activity(api: GitHubHTTP, ref: Ref): Promise<Activity> {
           continue
         }
         if (name !== 'reviewThreads') {
-          posts.push(post(decode(postRow, raw, 'comment'), name === 'comments' ? 'issue' : 'review'))
+          const item = post(decode(postRow, raw, 'comment'), name === 'comments' ? 'issue' : 'review')
+          if (visibility === 'all' || item.kind === 'issue' || isSubmittedReviewState(item.state)) {
+            posts.push(item)
+          }
           continue
         }
         const node = decode(threadRow, raw, 'review thread')
@@ -229,8 +242,17 @@ export async function activity(api: GitHubHTTP, ref: Ref): Promise<Activity> {
   if (results.every((r) => r.status === 'rejected')) {
     throw new Error(warnings.join('\n'))
   }
+  // A submitted thread can contain the viewer's pending replies on any page.
+  // Require each comment's own state, even when the reviews query was incomplete.
+  const visibleThreads =
+    visibility === 'all'
+      ? threads
+      : threads.flatMap((thread) => {
+          const comments = thread.comments.filter((c) => c.state === 'SUBMITTED')
+          return comments.length ? [{ ...thread, comments }] : []
+        })
   return {
-    threads,
+    threads: visibleThreads,
     posts: posts.sort((a, b) => a.date.localeCompare(b.date)),
     warnings,
     ...(incompleteReviews || results[2]?.status === 'rejected' ? { incompleteReviews: true } : null),

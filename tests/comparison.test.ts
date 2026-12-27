@@ -9,7 +9,7 @@ import { ReviewTools } from '../src/main/codex/tools'
 import { githubWrites } from '../src/main/github/write'
 import { Files } from '../src/main/github/files'
 import { GitHubHTTP } from '../src/main/github/http'
-import { activity } from '../src/main/github/pull'
+import { activity, pull } from '../src/main/github/pull'
 import { Store } from '../src/main/storage/store'
 import { parseReply, operations } from '../src/shared/contracts/ipc'
 import type { Conversation, FileList, Post } from '../src/shared/domain'
@@ -180,6 +180,17 @@ function fixture(
   const pr = {
     number: ref.number,
     node_id: 'pr',
+    title: 'Retry policy',
+    body: '',
+    created_at: post.date,
+    updated_at: post.date,
+    additions: 1,
+    deletions: 1,
+    commits: 1,
+    comments: 1,
+    review_comments: 1,
+    labels: [],
+    assignees: [],
     changed_files: 1,
     head: { ref: 'feature', repo, sha: head },
     base: { ref: 'main', repo, sha: base },
@@ -442,17 +453,7 @@ await test('feedback requires the exact review and distinguishes a changed range
   assert.equal(canAnchor(scope, list.files[0], { ...anchor, line: 2, startLine: 1 }), false)
 })
 
-await test('Codex can read only a submitted review for this viewer, with its own files and no local notes', async (t) => {
-  const partial = { ...file, filename: 'partial.ts', additions: 2 }
-  const { api, store, files, pr, calls } = fixture(t, (path) => {
-    if (path.startsWith('contents/partial.ts?ref=')) {
-      return new Response(path.endsWith(head) ? 'new content' : 'before'.repeat(40_000))
-    }
-    if (path.startsWith('compare/')) {
-      return compare(from, [file, partial])
-    }
-    return assert.fail(path)
-  })
+function reviewActivity(t: TestContext, api: GitHubHTTP) {
   const review = {
     id: scope.reviewId,
     databaseId: 5,
@@ -465,41 +466,108 @@ await test('Codex can read only a submitted review for this viewer, with its own
     body: 'Recheck timeout',
     commit: { oid: from },
   }
-  const activityRead = t.mock.method(api, 'pr', async () => ({
-    reviews: { nodes: [review, { ...review, id: 'PRR_2', viewerDidAuthor: false }], pageInfo },
-    comments: { nodes: [], pageInfo },
-    reviewThreads: {
-      nodes: [
-        {
-          id: 't',
-          path: file.filename,
-          diffSide: 'RIGHT',
-          line: null,
-          originalLine: 1,
-          isOutdated: true,
-          isResolved: false,
-          viewerCanResolve: false,
-          viewerCanUnresolve: false,
-          comments: {
-            nodes: [
-              {
-                id: 'c',
-                databaseId: 8,
-                author: { login: 'reviewer' },
-                createdAt: post.date,
-                url: '',
-                body: 'Inline concern',
-                originalCommit: { oid: from },
-                pullRequestReview: { id: scope.reviewId },
-              },
-            ],
-            pageInfo,
-          },
+  const pending = { ...review, id: 'PRR_3', state: 'PENDING', body: 'Hidden summary', submittedAt: null }
+  const inline = {
+    id: 'c',
+    databaseId: 8,
+    author: review.author,
+    createdAt: post.date,
+    url: '',
+    state: 'SUBMITTED',
+    body: 'Inline concern',
+    originalCommit: { oid: from },
+    pullRequestReview: { id: scope.reviewId },
+  }
+  const draft = {
+    ...inline,
+    id: 'draft',
+    state: 'PENDING',
+    body: 'Hidden inline comment',
+    pullRequestReview: { id: pending.id },
+  }
+  const thread = {
+    id: 't',
+    path: file.filename,
+    diffSide: 'RIGHT',
+    line: null,
+    originalLine: 1,
+    isOutdated: true,
+    isResolved: false,
+    viewerCanResolve: false,
+    viewerCanUnresolve: false,
+    comments: { nodes: [inline], pageInfo: { hasNextPage: true, endCursor: 'next' } },
+  }
+  t.mock.method(api, 'graphql', async (query: string) => {
+    assert.match(query, /\bstate\b/)
+    return {
+      node: {
+        comments: {
+          nodes: [
+            { ...draft, id: 'reply1', body: 'Hidden reply' },
+            { ...inline, id: 'reply2', body: 'Published reply' },
+            { ...inline, id: 'reply3', state: null, body: 'Hidden unknown state' },
+          ],
+          pageInfo,
         },
-      ],
-      pageInfo,
-    },
-  }))
+      },
+    }
+  })
+  return t.mock.method(api, 'pr', async (_ref: unknown, fields: string) => {
+    if (fields.startsWith('reviewThreads(')) {
+      assert.match(fields, /\bstate\b/)
+    }
+    return {
+      latestReviews: { nodes: [review, pending] },
+      reviews: { nodes: [review, { ...review, id: 'PRR_2', viewerDidAuthor: false }, pending], pageInfo },
+      comments: { nodes: [{ ...inline, id: 'issue', state: null, body: 'Issue comment' }], pageInfo },
+      reviewThreads: {
+        nodes: [thread, { ...thread, id: 'private-thread', comments: { nodes: [draft], pageInfo } }],
+        pageInfo,
+      },
+    }
+  })
+}
+
+await test('GitHub drafts stay in the panel and out of agent context, including paginated replies', async (t) => {
+  const { api, store, files } = fixture(t, () => compare(from, [file]))
+  reviewActivity(t, api)
+  const panel = await activity(api, ref)
+  assert.equal(panel.posts.find((p) => p.state === 'PENDING')?.body, 'Hidden summary')
+  assert.equal(panel.threads[0]?.comments[1]?.body, 'Hidden reply')
+  assert.equal(panel.threads[1]?.comments[0]?.body, 'Hidden inline comment')
+  assert.ok((await pull(api, ref)).reviewers.includes('reviewer · pending'))
+  const publisher = new Publisher(githubWrites(api), store, files)
+  const tools = new ReviewTools(api, files, publisher, store, () => assert.fail('Unexpected write'))
+  for (const source of ['worktree', 'panel'] as const) {
+    const overview = await tools.context(ref, head, { section: 'overview' }, source)
+    assert.match(overview.contentItems[0]?.text || '', /reviewer · commented/)
+    assert.doesNotMatch(overview.contentItems[0]?.text || '', /pending/i)
+    for (const section of ['discussions', 'sinceReview']) {
+      const result = await tools.context(ref, head, { section, reviewId: scope.reviewId }, source)
+      const context = result.contentItems[0]?.text || ''
+      assert.match(context, /Recheck timeout/)
+      assert.match(context, /Inline concern/)
+      assert.match(context, /Published reply/)
+      assert.doesNotMatch(context, /Hidden|private-thread|PRR_3|PENDING/)
+      if (section === 'discussions') {
+        assert.match(context, /Issue comment/)
+      }
+    }
+  }
+})
+
+await test('Codex can read only a submitted review for this viewer, with its own files and no local notes', async (t) => {
+  const partial = { ...file, filename: 'partial.ts', additions: 2 }
+  const { api, store, files, pr, calls } = fixture(t, (path) => {
+    if (path.startsWith('contents/partial.ts?ref=')) {
+      return new Response(path.endsWith(head) ? 'new content' : 'before'.repeat(40_000))
+    }
+    if (path.startsWith('compare/')) {
+      return compare(from, [file, partial])
+    }
+    return assert.fail(path)
+  })
+  const activityRead = reviewActivity(t, api)
   store.draft(ref, {
     kind: 'note',
     body: 'Hidden note',
@@ -526,6 +594,7 @@ await test('Codex can read only a submitted review for this viewer, with its own
       async () => assert.fail('Unexpected write'),
     )
   assert.equal((await read('PRR_2')).success, false)
+  assert.equal((await read('PRR_3')).success, false)
   const details = await read(scope.reviewId)
   assert.equal(details.success, true)
   const context = details.contentItems[0]?.text || ''

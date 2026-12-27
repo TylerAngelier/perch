@@ -26,16 +26,10 @@ const patch =
 const anchor: Anchor = { path: 'a b/ß.ts', side: 'RIGHT', line: 6, startLine: 5 }
 const input: DraftInput = { anchor, body: 'Change this', kind: 'comment', head, code: 'after\nextra' }
 const draft: Draft = { ...input, id: randomUUID(), origin: 'you', created: 1 }
-const submit = (
-  draftRevisions: Array<string>,
-  summary = 'Review summary',
-): Extract<Write, { type: 'submit' }> => ({
-  type: 'submit',
-  head,
-  verdict: 'COMMENT',
-  draftRevisions,
-  summary,
-})
+const submit = (store: Store, draftRevisions: Array<string>): Extract<Write, { type: 'submit' }> => {
+  const { summary, verdict, summaryRevision } = store.local(ref).drafts
+  return { type: 'submit', head, verdict, draftRevisions, summary, summaryRevision }
+}
 class FakeAPI extends GitHubHTTP {
   pending = false
   current = head
@@ -157,7 +151,7 @@ await test('submission removes only unchanged, selected comments and retains pri
   const kept = store.draft(ref, { ...input, body: 'later' })
   const note = store.draft(ref, { ...input, kind: 'note', body: 'only on my Mac' })
   store.summary(ref, head, 'Review summary', 'COMMENT')
-  await publisher.write(ref, submit([sent]))
+  await publisher.write(ref, submit(store, [sent]))
   assert.equal(api.writes.length, 1)
   assert.equal(api.writes[0]?.path, '/repos/fixture/cascade/pulls/1/reviews')
   const payload = z
@@ -169,29 +163,30 @@ await test('submission removes only unchanged, selected comments and retains pri
     [kept, note],
   )
   assert.equal(store.local(ref).drafts.summary, '')
-  await assert.rejects(publisher.write(ref, submit([note])), /Private notes/)
+  await assert.rejects(publisher.write(ref, submit(store, [note])), /Private notes/)
   assert.equal(api.writes.length, 1)
 })
 await test('submission rejects stale commits and pre-existing pending GitHub reviews', async (t) => {
   const { store, publisher, api } = setup(t)
   const id = store.draft(ref, input)
   api.pending = true
-  await assert.rejects(publisher.write(ref, submit([id])), /pending review/)
+  await assert.rejects(publisher.write(ref, submit(store, [id])), /pending review/)
   api.pending = false
   api.current = base
-  await assert.rejects(publisher.write(ref, submit([id])), /stale HEAD/)
+  await assert.rejects(publisher.write(ref, submit(store, [id])), /stale HEAD/)
   api.current = head
   api.author = 'REVIEWREADER'
-  await assert.rejects(publisher.write(ref, { ...submit([id]), verdict: 'APPROVE' }), /own PR/)
+  store.summary(ref, head, '', 'APPROVE')
+  await assert.rejects(publisher.write(ref, submit(store, [id])), /own PR/)
   const invalid = store.draft(ref, { ...input, anchor: { ...anchor, line: 40 } })
-  await assert.rejects(publisher.write(ref, submit([invalid])), /could not be verified/)
+  await assert.rejects(publisher.write(ref, submit(store, [invalid])), /could not be verified/)
   assert.equal(api.writes.length, 0)
   assert.equal(store.local(ref).drafts.comments.length, 2)
 })
 await test('a changed draft cannot be posted using a stale review preview', async (t) => {
   const { store, publisher, api } = setup(t)
   const id = store.draft(ref, input)
-  const preview = submit([id])
+  const preview = submit(store, [id])
   store.draft(ref, { ...input, id, body: 'Revised comment' })
   const updated = store.local(ref).drafts.comments[0]
   assert.ok(updated)
@@ -200,7 +195,7 @@ await test('a changed draft cannot be posted using a stale review preview', asyn
   await assert.rejects(publisher.write(ref, preview), /Drafts changed/)
   assert.equal(api.writes.length, 0)
   assert.deepEqual(store.local(ref).drafts.comments, [updated])
-  await publisher.write(ref, submit([draftRevision(updated)]))
+  await publisher.write(ref, submit(store, [draftRevision(updated)]))
   assert.equal(api.writes.length, 1)
   assert.match(JSON.stringify(api.writes[0]?.body), /Revised comment/)
   assert.deepEqual(store.local(ref).drafts.comments, [])
@@ -209,29 +204,91 @@ await test('an edit during validation prevents publishing the wrong content', as
   const { store, publisher, api } = setup(t)
   const id = store.draft(ref, input)
   api.onValidate = () => store.draft(ref, { ...input, id, body: 'newer' })
-  await assert.rejects(publisher.write(ref, submit([id])), /changed during/)
+  await assert.rejects(publisher.write(ref, submit(store, [id])), /changed during/)
   assert.equal(api.writes.length, 0)
   assert.equal(store.local(ref).drafts.comments[0]?.body, 'newer')
 })
 await test('edits during a remote write survive cleanup', async (t) => {
   const { store, publisher, api } = setup(t)
   const id = store.draft(ref, input)
-  store.summary(ref, head, 'Review summary', 'COMMENT')
+  const saved = store.summary(ref, head, 'Review summary', 'COMMENT')
   api.onWrite = () => {
     store.draft(ref, { ...input, id, body: 'replacement' })
-    store.summary(ref, head, 'Still working', 'REQUEST_CHANGES')
+    store.summary(ref, head, 'Still working', 'REQUEST_CHANGES', saved)
   }
-  await publisher.write(ref, submit([id]))
+  await publisher.write(ref, submit(store, [id]))
   const kept = store.local(ref).drafts
   assert.equal(kept.summary, 'Still working')
   assert.equal(kept.comments[0]?.body, 'replacement')
+})
+await test('converting a comparison note to an inline comment drops omitted note metadata', async (t) => {
+  const { store, publisher, api } = setup(t)
+  const id = store.draft(ref, {
+    ...input,
+    kind: 'note',
+    noteComparison: { kind: 'since-review', from: base, reviewId: 'previous' },
+  })
+  store.draft(ref, { ...input, id, revision: id })
+  const saved = store.local(ref).drafts.comments[0]
+  assert.ok(saved)
+  assert.equal(saved.noteComparison, undefined)
+  await publisher.write(ref, submit(store, [draftRevision(saved)]))
+  assert.equal(api.writes.length, 1)
+})
+await test('a stale editor cannot overwrite, discard, or post a newer draft from another panel', async (t) => {
+  const { store, publisher, api } = setup(t)
+  const other = new Store(store.root)
+  t.after(() => other.close())
+  const id = store.draft(ref, input)
+  const old = { ...input, id, revision: id }
+  other.draft(ref, { ...old, body: 'Second panel' })
+  assert.throws(() => store.draft(ref, old), /changed in another panel/)
+  assert.equal(store.removeDraft(ref, id, id), false)
+  const post = { type: 'post' as const, head, anchor, body: 'Send this', draft: { id, revision: id } }
+  await assert.rejects(publisher.write(ref, post), /draft changed/)
+  assert.equal(api.writes.length, 0)
+  const saved = store.local(ref).drafts.comments[0]
+  assert.ok(saved)
+  assert.equal(saved.body, 'Second panel')
+  api.onWrite = () => other.draft(ref, { ...saved, body: 'Edited while posting' })
+  const sent = await publisher.write(ref, { ...post, draft: { id, revision: draftRevision(saved) } })
+  assert.match(sent.message, /preserved/)
+  assert.equal(api.writes.length, 1)
+  const latest = other.local(ref).drafts.comments[0]
+  assert.ok(latest)
+  assert.equal(latest.body, 'Edited while posting')
+  assert.equal(other.removeDraft(ref, id, draftRevision(latest)), true)
+  assert.deepEqual(store.local(ref).drafts.comments, [])
+})
+await test('only one panel can submit a summary-only preview or empty approval', async (t) => {
+  const { store, publisher, api } = setup(t)
+  const other = new Store(store.root)
+  t.after(() => other.close())
+  let expected: string | undefined
+  for (const verdict of ['COMMENT', 'APPROVE'] as const) {
+    const body = verdict === 'COMMENT' ? 'No inline feedback' : ''
+    const saved = store.summary(ref, head, body, verdict, expected)
+    const preview = submit(other, [])
+    assert.throws(
+      () => other.summary(ref, head, 'Stale text', 'COMMENT', expected),
+      /changed in another panel/,
+    )
+    await publisher.write(ref, preview)
+    expected = other.local(ref).drafts.summaryRevision
+    assert.ok(expected && expected !== saved)
+    await assert.rejects(publisher.write(ref, preview), /summary or verdict changed/)
+    // Re-typing identical text must not re-authorize the old preview.
+    expected = store.summary(ref, head, body, verdict, expected)
+    await assert.rejects(publisher.write(ref, preview), /summary or verdict changed/)
+  }
+  assert.equal(api.writes.length, 2)
 })
 await test('a lost response never auto-resubmits or erases a review', async (t) => {
   const { store, publisher, api } = setup(t)
   const id = store.draft(ref, input)
   api.error = new GitHubError(0, 'Unknown result', true)
   await assert.rejects(
-    publisher.write(ref, submit([id])),
+    publisher.write(ref, submit(store, [id])),
     /Unknown result.*Refresh and verify before trying again/,
   )
   assert.equal(api.writes.length, 1)
@@ -240,7 +297,7 @@ await test('a lost response never auto-resubmits or erases a review', async (t) 
 await test('a second concurrent submission is blocked', async (t) => {
   const { store, publisher, api } = setup(t)
   const id = store.draft(ref, input)
-  const send = () => publisher.write(ref, submit([id]))
+  const send = () => publisher.write(ref, submit(store, [id]))
   const results = await Promise.allSettled([send(), send()])
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
   assert.equal(api.writes.length, 1)
@@ -355,7 +412,10 @@ for (const [description, body] of [
     const id = store.draft(ref, input)
     store.summary(ref, head, 'Review summary', 'COMMENT')
     const before = store.local(ref).drafts
-    await assert.rejects(publisher.write(ref, submit([id])), /Refresh and verify before trying again/)
+    await assert.rejects(
+      publisher.write(ref, submit(store, [id])),
+      /Refresh and verify before trying again/,
+    )
     assert.equal(fetch.mock.callCount(), 1)
     assert.deepEqual(store.local(ref).drafts, before)
   })
@@ -363,9 +423,9 @@ for (const [description, body] of [
 
 await test('a summary re-saved against a different revision survives the original submission', async (t) => {
   const { store, publisher, api } = setup(t)
-  store.summary(ref, head, 'Review summary', 'COMMENT')
-  api.onWrite = () => store.summary(ref, base, 'Review summary', 'COMMENT')
-  await publisher.write(ref, submit([]))
+  const saved = store.summary(ref, head, 'Review summary', 'COMMENT')
+  api.onWrite = () => store.summary(ref, base, 'Review summary', 'COMMENT', saved)
+  await publisher.write(ref, submit(store, []))
   assert.equal(store.local(ref).drafts.summaryHead, base)
   assert.equal(store.local(ref).drafts.summary, 'Review summary')
 })

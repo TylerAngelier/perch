@@ -1,0 +1,16 @@
+{
+  "name": "perch",
+  "version": "0.4.0",
+  "description": "Review GitHub pull requests in Perch alongside your ChatGPT conversations.",
+  "author": { "name": "Tyler Angelier" },
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Perch",
+    "shortDescription": "Read diffs, discuss changes and finish a GitHub review",
+    "longDescription": "Open the Perch inbox in the sidebar or review a pull request next to a chat. Uses the signed-in GitHub CLI on this Mac. Drafts stay in a separate local profile. Ask ChatGPT prepares an editable message.",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "composerIcon": "./perch.svg",
+    "logo": "./perch.svg"
+  }
+}

@@ -1,3 +1,4 @@
+import { useEffectiveTheme } from '../surface'
 import { useMemo } from 'react'
 import type { RefObject } from 'react'
 import { CodeView } from '@pierre/diffs/react'
@@ -31,6 +32,7 @@ function Document({
   top: number | undefined
 }) {
   const { prefs, profile } = useApp()
+  const theme = useEffectiveTheme(prefs.theme)
   const { path, line, sha } = target
   const items = useMemo(
     () => [
@@ -51,7 +53,7 @@ function Document({
     () => ({
       ...tokens,
       theme: { light: 'github-light', dark: 'github-dark' },
-      themeType: prefs.theme,
+      themeType: theme,
       preferredHighlighter: 'shiki-js',
       disableFileHeader: true,
       layout: { paddingTop: 8, paddingBottom: 60, gap: 0 },
@@ -71,7 +73,7 @@ function Document({
           : { type: 'position', position: top },
       searchOptions: { disableShortcuts: true },
     }),
-    [line, path, tokens, top, prefs.theme, prefs.wrap],
+    [line, path, tokens, top, theme, prefs.wrap],
   )
   return (
     <CodeView

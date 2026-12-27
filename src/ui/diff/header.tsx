@@ -1,3 +1,4 @@
+import { agentName } from '../surface'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -155,7 +156,7 @@ export function Header({ source, folded, toggle, view, receive, selectRange }: H
             })
           }
         >
-          Ask Codex about file
+          Ask {agentName} about file
         </MenuItem>
         <MenuItem icon={Copy} onClick={() => copy(path)}>
           Copy path

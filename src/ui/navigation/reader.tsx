@@ -8,12 +8,13 @@ import {
   LockKeyhole,
   PanelLeft,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Destination } from '../../shared/contracts/navigation'
 import { IconBtn } from '../components'
 import { FileSymbol } from '../diff/tree'
 import { short } from '../core'
+import { inChatGPT } from '../surface'
 import type { SearchMode } from './search'
 
 export function Reader({
@@ -35,9 +36,39 @@ export function Reader({
   quick: (mode: SearchMode) => void
   editor: (() => void) | undefined
 }) {
-  const [show, toggle] = useState(true)
+  const reader = useRef<HTMLElement>(null)
+  const [compact, setCompact] = useState(() => inChatGPT && window.innerWidth <= 560)
+  const [pinned, setPinned] = useState(true)
+  const [overlay, setOverlay] = useState(false)
+  const show = compact ? overlay : pinned
+  const toggle = compact ? setOverlay : setPinned
+  // Match the reader's container query. A newly opened file should always
+  // be visible, even after moving the panel from fullscreen into a thread.
+  useLayoutEffect(() => {
+    if (!inChatGPT || !reader.current) {
+      return
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) {
+        setCompact(entry.contentRect.width <= 560)
+        setOverlay(false)
+      }
+    })
+    observer.observe(reader.current)
+    return () => observer.disconnect()
+  }, [location])
   return (
-    <section className="nav-reader" aria-label="Repository file viewer">
+    <section
+      ref={reader}
+      className="nav-reader"
+      aria-label="Repository file viewer"
+      onKeyDown={(event) => {
+        if (compact && show && event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault()
+          setOverlay(false)
+        }
+      }}
+    >
       <div className="nav-toolbar">
         <IconBtn
           label="Toggle repository files"
@@ -70,7 +101,7 @@ export function Reader({
         {editor && <IconBtn label="Open in external editor" icon={ExternalLink} onClick={editor} />}
         <IconBtn label="Search symbols  ⌘T" icon={Braces} onClick={() => quick('symbols')} />
         <IconBtn label="Quick open  ⌘P" icon={Files} onClick={() => quick('files')} />
-        <button type="button" className="btn sm" onClick={returnToReview}>
+        <button type="button" className="btn sm" title="Back to review" onClick={returnToReview}>
           <CornerUpLeft size={14} /> Back to review
         </button>
       </div>

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 const scenarios = [
   new URL('../tests/workerNavigation.ts', import.meta.url),
   new URL('../tests/large.ts', import.meta.url),
+  new URL('../tests/chatgptServer.ts', import.meta.url),
+  new URL('../tests/chatgptDesktop.ts', import.meta.url),
   new URL('../tests/ranges.ts', import.meta.url),
   new URL('../tests/sinceReview.ts', import.meta.url),
   new URL('../tests/inbox.ts', import.meta.url),
