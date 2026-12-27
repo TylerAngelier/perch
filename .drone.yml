@@ -12,7 +12,7 @@ trigger:
 steps:
   - name: check
     # The GNU builds of Oxlint and Knip's parser use BMI2, absent on this runner.
-    image: node:22.22.3-alpine
+    image: node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
     commands:
       - |
         set -eu
@@ -45,22 +45,16 @@ trigger:
 steps:
   - name: test
     # Preinstalled Xvfb and Electron libraries. Use the repo toolchain for all project commands.
-    image: cypress/base:22.21.0@sha256:2dcb6ed83ff2dba8b7830ed84cba8e40042949461ca9643f5d9cc8de49195e9c
+    image: cypress/base:26.15.1@sha256:300c1f2f165600921a0fc0bd8542271315523b8e70c40ab64a39216997865fb1
     environment:
       GH_PROMPT_DISABLED: '1'
     commands:
       - |
         set -eu
-        # Prepare OS tools while downloading the pinned Node distribution (includes npm).
+        npm run check:tools
+        # Prepare OS tools while installing the locked project dependencies.
         (apt-get update -qq && apt-get install -y --no-install-recommends curl git openssl xauth unzip) &
         tools=$!
-        archive=node-v22.22.3-linux-x64.tar.gz
-        wget -q --tries=3 "https://nodejs.org/dist/v22.22.3/$archive" -O "/tmp/$archive"
-        echo "c7a10d6816da8eaaa7534dd73c71c6e2b2c391dbbf845e364902d156615dd1b8  /tmp/$archive" | sha256sum -c -
-        mkdir /tmp/tools
-        tar -xzf "/tmp/$archive" -C /tmp/tools --strip-components=1
-        export PATH="/tmp/tools/bin:$PATH"
-        npm run check:tools
 
         start=$(date +%s)
         npm ci &

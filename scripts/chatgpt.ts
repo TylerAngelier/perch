@@ -1,3 +1,5 @@
+// The installed server runs under this exact executable.
+import './check-toolchain.ts'
 import { build } from 'esbuild'
 import type { BuildOptions } from 'esbuild'
 import { log } from 'node:console'
@@ -28,7 +30,7 @@ try {
     legalComments: 'eof',
     logLevel: 'warning',
   } satisfies BuildOptions
-  const node = { ...settings, platform: 'node', target: 'node22' } satisfies BuildOptions
+  const node = { ...settings, platform: 'node', target: 'node26' } satisfies BuildOptions
   const grammars = ['tree-sitter.wasm', ...languages.map((lang) => 'tree-sitter-' + lang + '.wasm')]
   const [bundle, layout, server, worker] = await Promise.all([
     build({

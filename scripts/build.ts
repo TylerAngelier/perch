@@ -32,7 +32,8 @@ const node = {
   ...shared,
   platform: 'node',
   format: 'cjs',
-  target: 'node22',
+  // Electron 45 embeds Node 24 even when the build runs under Node 26.
+  target: 'node24',
   external: ['electron', 'node:*'],
 } satisfies BuildOptions
 const outputs = await Promise.all([

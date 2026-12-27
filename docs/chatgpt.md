@@ -14,7 +14,7 @@ You need a Mac with a signed-in ChatGPT desktop app that supports [plugin extens
    cd perch
    ```
 
-3. **Use Node 22.22.3 and npm 10.9.8.** With nvm, run `nvm install "$(cat .node-version)"` and `nvm use "$(cat .node-version)"`. Check both versions and plugin support in the same shell. If only npm differs, install `npm@10.9.8` for that Node version. If `codex` disappeared after switching Node versions, make the CLI available under the selected Node installation.
+3. **Use Node 26.15.1 LTS and npm 11.21.3.** This Node release includes a [critical security fix for JSON parsing](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability). With nvm, run `nvm install "$(cat .node-version)"` and `nvm use "$(cat .node-version)"`. Check both versions and plugin support in the same shell. If only npm differs, install `npm@11.21.3` for that Node version. If `codex` disappeared after switching Node versions, make the CLI available under the selected Node installation.
 
    ```sh
    npm run check:tools
@@ -62,16 +62,15 @@ Clients with the corresponding extension support can offer Perch for GitHub.com 
 
 ## Update or remove
 
-To update a clone on `main`, run these commands from the same checkout. Check the pinned tool versions again if they changed.
+Run `git pull --ff-only` in the original checkout on `main`. Select the updated version in `.node-version`. With nvm, run `nvm install "$(cat .node-version)"` and `nvm use "$(cat .node-version)"`. Then rebuild and reinstall in the same shell.
 
 ```sh
-git pull --ff-only
 npm run check:tools
 npm ci
 npm run chatgpt:install
 ```
 
-Quit and reopen ChatGPT to load the updated tools. If you replaced the Node executable, rerun the installation so the generated configuration points at the new path.
+Quit and reopen ChatGPT to load the updated tools. The plugin stores the absolute path of the Node executable used during installation. Switching your shell’s Node version alone leaves the existing plugin on its previous runtime. Rerun `npm run chatgpt:install` after a Node change, including a Homebrew upgrade that removes the previous executable.
 
 To uninstall, or **before moving the checkout**, remove the plugin and unregister its source. These commands leave local review data and ChatGPT conversations in place.
 

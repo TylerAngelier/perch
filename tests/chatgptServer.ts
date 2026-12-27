@@ -29,6 +29,7 @@ const config = z
     }),
   })
   .parse(JSON.parse(readFileSync(join(cwd, '.mcp.json'), 'utf8'))).mcpServers.perch
+assert.equal(config.command, process.execPath, 'The plugin must use the verified Node executable')
 const root = mkdtempSync(join(tmpdir(), 'perch-plugin-test-'))
 const { ca, options } = certificates(root)
 const first = await enterprise('Office', options)
