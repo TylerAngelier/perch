@@ -4,7 +4,7 @@ Perch runs locally on an Apple silicon Mac. In the standalone app, Electron owns
 
 ## Setup
 
-Use the Node version in `.node-version` (22.22.3) and npm in `package.json` (10.9.8). Install Xcode Command Line Tools, Git, GitHub CLI, OpenSSL and Gitleaks (CI uses 8.30.1). The isolated suite uses the CLI with temporary accounts. It needs neither a GitHub login nor Codex. Node 22 can print experimental warnings for SQLite and TypeScript.
+Use Node 26.15.1 LTS (`.node-version`) and its bundled npm 11.21.3 (`package.json`). With nvm, run `nvm install "$(cat .node-version)"` and `nvm use "$(cat .node-version)"` in the checkout. Install Xcode Command Line Tools, Git, GitHub CLI, OpenSSL and Gitleaks (CI uses 8.30.1). The isolated suite uses the CLI with temporary accounts. It needs neither a GitHub login nor Codex.
 
 ```sh
 npm run check:tools
@@ -13,6 +13,10 @@ npm run ready
 ```
 
 Use `npm start` for a normal development window with your real GitHub login.
+
+The build tools and the ChatGPT server use Node 26.15.1, which includes the [critical JSON parsing fix](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability). The plugin build verifies the toolchain before recording the Node executable. Reinstall the plugin after switching runtimes. The standalone bundle targets the [Node 24 runtime embedded in Electron 45](https://releases.electronjs.org/release/v45.8.2). Keep shared code compatible with that runtime.
+
+The locked packages supply prebuilt binaries for esbuild and fsevents. Perch disables their install scripts in `package.json`. Keep npm’s optional dependencies enabled.
 
 ## Checks
 
@@ -29,7 +33,7 @@ Use `npm start` for a normal development window with your real GitHub login.
 | `npm run ready` | Runs all checks, Node tests, the desktop suite and secret scanning. `npm run verify` is an alias. |
 | `npm run release:check` | Packages the working tree in `dist/check`, verifies the ZIP and tests navigation and Enterprise account switching against the extracted executable. |
 
-The optional [Drone configuration](../.drone.yml) runs the four parts of `npm run ready` in parallel pipelines on Linux amd64 for pushes, pull requests and custom builds. Before connecting a runner, restrict pull requests to collaborators and configure Drone to ignore forks for that repository. Both pipelines verify the pinned Node and npm versions and run `npm ci`. Keep these commands in sync with `ready`.
+The optional [Drone configuration](../.drone.yml) runs the four parts of `npm run ready` in parallel pipelines on Linux amd64 for pushes, pull requests and custom builds. Before connecting a runner, restrict pull requests to collaborators and configure Drone to ignore forks for that repository. Both pipelines verify the pinned Node and npm versions before `npm ci`. When upgrading Node, update both image tags and digests along with `.node-version`, `engines.node`, `packageManager` and the lockfile. Keep these commands in sync with `ready`.
 
 - **checks** runs `npm run check` and `npm run check:secrets` on Alpine. The runner lacks BMI2, which the pinned GNU build of Oxlint requires ([upstream issue](https://github.com/oxc-project/oxc/issues/30164)).
 - **tests** runs `npm test` while provisioning Electron, then `npm run test:desktop -- --xvfb`. The desktop runner builds once and schedules all scenarios, including the local Enterprise fixtures, across three independent Xvfb displays. Each scenario gets a separate process and any failure fails CI. Local and release runs stay sequential. The Cypress base image supplies desktop libraries. The tests use Playwright.

@@ -9,7 +9,7 @@
   "type": "module",
   "main": "build/main.cjs",
   "engines": {
-    "node": ">=22.18.0"
+    "node": "^26.15.1"
   },
   "scripts": {
     "build": "node scripts/build.ts",
@@ -63,7 +63,7 @@
     "@modelcontextprotocol/server": "2.6.0",
     "@openai/mcp-extensions": "0.3.0",
     "@resvg/resvg-js": "2.6.2",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "dependency-cruiser": "18.9.1",
@@ -77,5 +77,9 @@
     "tsx": "4.23.16",
     "typescript": "7.1.2"
   },
-  "packageManager": "npm@10.9.8"
+  "packageManager": "npm@11.21.3",
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
+  }
 }

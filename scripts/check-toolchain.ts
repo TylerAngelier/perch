@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { log } from 'node:console'
 
-const node = readFileSync('.node-version', 'utf8').trim()
-const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
+const node = readFileSync(new URL('../.node-version', import.meta.url), 'utf8').trim()
+const pkg: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const npm = 'npm@' + execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim()
 if (
   !pkg ||
