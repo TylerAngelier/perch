@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Store } from '../src/main/storage/store'
 import { test } from 'node:test'
 import { ViewedWrites } from '../src/main/application/viewed'
 import { markViewed } from '../src/main/github/files'
@@ -106,4 +110,47 @@ await test('undo waits for an in-flight mark, even if the first batch fails', as
   gate.reject(new Error('stale'))
   await Promise.all([failure, first, last, undo])
   assert.deepEqual(calls, [true, false])
+})
+
+await test('independent panels cannot send an older viewed batch after another panel changes it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'perch-viewed-'))
+  const a = new Store(root)
+  const b = new Store(root)
+  const started = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  const writes: Array<boolean | undefined> = []
+  const queue = new ViewedWrites(async (_, __, changes) => {
+    writes.push(changes.get('file'))
+    started.resolve()
+    await gate.promise
+  })
+  const mark = (value: boolean) =>
+    a.withViewedWrite(ref, head, () => queue.mark(ref, head, ['file'], value))
+  const conflict = () => b.withViewedWrite(ref, head, async () => true)
+  const pending = [mark(true), mark(false)]
+  try {
+    await assert.rejects(conflict(), /in progress/)
+    await b.withViewedWrite({ ...ref, number: 4 }, head, async () => {})
+    const flush = queue.flush()
+    await started.promise
+    await assert.rejects(conflict(), /in progress/)
+    gate.resolve()
+    await Promise.all([...pending, flush])
+    assert.deepEqual(writes, [false])
+    assert.equal(await conflict(), true)
+    await assert.rejects(
+      a.withViewedWrite(ref, head, async () => {
+        throw new Error('offline')
+      }),
+      /offline/,
+    )
+    assert.equal(await conflict(), true)
+  } finally {
+    gate.resolve()
+    await queue.flush()
+    await Promise.allSettled(pending)
+    a.close()
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
 })

@@ -23,13 +23,16 @@ export function reviewsHandlers(s: Services) {
       change(ref)
       return id
     }),
-    drop: handle('drop', ({ ref, id }) => {
-      store.removeDraft(ref, id)
+    drop: handle('drop', ({ ref, id, revision }) => {
+      if (!store.removeDraft(ref, id, revision)) {
+        throw new Error('This draft changed or was removed in another panel. Refresh the review.')
+      }
       change(ref)
     }),
-    summary: handle('summary', ({ ref, head, summary, verdict }) => {
-      store.summary(ref, head, summary, verdict)
+    summary: handle('summary', ({ ref, head, summary, verdict, summaryRevision }) => {
+      const next = store.summary(ref, head, summary, verdict, summaryRevision)
       change(ref)
+      return next
     }),
     getText: handle('getText', ({ ref, id }) => store.text(memo(ref, id))),
     saveText: handle('saveText', ({ ref, id, text }) => store.set(memo(ref, id), text)),

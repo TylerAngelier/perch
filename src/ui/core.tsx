@@ -1,3 +1,4 @@
+import { inChatGPT } from './surface'
 import {
   createContext,
   useCallback,
@@ -97,7 +98,13 @@ export function useCodexVersion() {
   })
 }
 export function useLocal(ref: Ref) {
-  return useQuery({ queryKey: localKey(ref), queryFn: () => call('local', ref), staleTime: 0 })
+  return useQuery({
+    queryKey: localKey(ref),
+    queryFn: () => call('local', ref),
+    staleTime: 0,
+    // Native chat tools can save drafts from a different MCP connection.
+    refetchInterval: inChatGPT ? 5000 : false,
+  })
 }
 export function localChanged(ref: Ref) {
   void cache.invalidateQueries({ queryKey: localKey(ref) })

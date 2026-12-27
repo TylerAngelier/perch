@@ -17,12 +17,14 @@ export interface ReviewRemote {
 }
 type DraftStore = {
   local(ref: Ref): Pick<PRLocal, 'drafts'>
+  removeDraft(ref: Ref, id: string, revision: string): boolean
   submitted(
     ref: Ref,
     selected: Array<Draft>,
     summary: string,
     verdict: Verdict,
     summaryHead: string | undefined,
+    summaryRevision: string | undefined,
   ): void
 }
 type Patches = { list(ref: Ref, head: string, base: string): Promise<FileList> }
@@ -68,6 +70,18 @@ export class Publisher {
         }
         if (action.type === 'post') {
           await this.validate(ref, action.head, action.anchor ? [action.anchor] : [], !action.anchor)
+          const draft = action.draft
+          if (draft) {
+            const current = this.store.local(ref).drafts.comments.find((d) => d.id === draft.id)
+            if (!current || draftRevision(current) !== draft.revision) {
+              throw new Error('This draft changed. Check the current draft before posting.')
+            }
+            const result = await this.remote.perform(ref, action)
+            if (!this.store.removeDraft(ref, draft.id, draft.revision)) {
+              return { ...result, message: result.message + '. A newer edit was preserved.' }
+            }
+            return result
+          }
         }
         return this.remote.perform(ref, action)
       })
@@ -82,6 +96,16 @@ export class Publisher {
   }
   private async submit(ref: Ref, a: Review) {
     const drafts = this.store.local(ref).drafts
+    if (
+      a.summaryRevision !== drafts.summaryRevision ||
+      a.summary !== drafts.summary ||
+      a.verdict !== drafts.verdict ||
+      (drafts.summaryHead &&
+        drafts.summaryHead !== a.head &&
+        (a.summary.trim() || a.verdict !== 'COMMENT'))
+    ) {
+      throw new Error('The summary or verdict changed. Reopen the review before submitting.')
+    }
     const revisions = new Set(a.draftRevisions)
     const selected = drafts.comments.filter((d) => revisions.has(draftRevision(d)))
     if (selected.length !== a.draftRevisions.length || revisions.size !== a.draftRevisions.length) {
@@ -108,7 +132,7 @@ export class Publisher {
       throw new Error('Drafts changed during submission. Check them and try again.')
     }
     const url = await this.remote.submit(ref, data)
-    this.store.submitted(ref, selected, a.summary, a.verdict, drafts.summaryHead)
+    this.store.submitted(ref, selected, a.summary, a.verdict, drafts.summaryHead, drafts.summaryRevision)
     return { message: 'Review submitted', url }
   }
 }

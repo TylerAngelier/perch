@@ -212,6 +212,21 @@ await desktop(
       assert.equal(review.verdict, choice === 'Approve' ? 'APPROVE' : 'REQUEST_CHANGES')
     }
     log('Simulated reviewer verdicts gated behind explicit final click.')
+    const finish = w.locator('.finish')
+    await w.locator('.pr-heading .primary').click()
+    const failSummary = await holdWrite(app, 'summary')
+    const text = 'Keep this edit open so I can recover it.'
+    await finish.locator('textarea').fill(text)
+    await finish.getByText('Saving…').waitFor()
+    await w.keyboard.press('Escape')
+    assert.ok(await finish.isVisible())
+    assert.ok(await btn(finish, 'Close').isDisabled())
+    await failSummary(false)
+    await finish.getByText('Check changes').waitFor()
+    assert.equal(await finish.locator('textarea').inputValue(), text)
+    assert.ok(await btn(finish, 'Preview review').isDisabled())
+    await w.keyboard.press('Escape')
+    await finish.waitFor({ state: 'detached' })
     await w.setViewportSize({ width: 980, height: 660 })
     await w.emulateMedia({ colorScheme: 'dark' })
     await w.waitForFunction(

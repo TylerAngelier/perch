@@ -1,3 +1,4 @@
+import { inChatGPT } from '../surface'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { TriageChange, WorkItem, Workload } from '../../shared/contracts/triage'
@@ -13,6 +14,8 @@ export function useWorkload(visible: boolean, active: boolean) {
     enabled: visible,
     networkMode: 'always',
     staleTime: Infinity,
+    refetchInterval: (query) =>
+      !inChatGPT ? false : query.state.data?.syncing ? 1000 : prefs.autoRefresh ? 30_000 : false,
   })
   useEffect(() => {
     if (visible && active) {

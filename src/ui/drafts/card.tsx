@@ -1,6 +1,8 @@
+import { agentName } from '../surface'
 import { ArrowUpRight, ArrowRightLeft, FilePenLine, LockKeyhole, Pencil, Trash2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { Draft } from '../../shared/domain'
+import { draftRevision } from '../../shared/domain'
 import { call, err } from '../api'
 import { rangeName, short, useApp } from '../core'
 import { useReview } from '../reviewContext'
@@ -33,7 +35,7 @@ export function DraftCard({
       return
     }
     try {
-      await call('drop', { ref: refId, id: d.id })
+      await call('drop', { ref: refId, id: d.id, revision: draftRevision(d) })
     } catch (error) {
       toast(err(error), true)
     }
@@ -51,7 +53,7 @@ export function DraftCard({
         )}
         <span className={clsx('badge', note ? 'warn' : 'accent')}>
           {note ? <LockKeyhole size={11} /> : <FilePenLine size={11} />}
-          {note ? 'Private note' : d.origin === 'codex' ? 'Codex draft' : 'Draft'}
+          {note ? 'Private note' : d.origin === 'codex' ? agentName + ' draft' : 'Draft'}
         </span>
         {a && (
           <button

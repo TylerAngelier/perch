@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -87,6 +88,42 @@ await test('earlier SQLite profiles retain drafts, settings, scroll positions an
     assert.equal(local.positions?.[head]?.offset, 72)
     assert.equal(reopened.index()[0]?.threads, 1)
     assert.equal(reopened.history(threadId)?.turn, undefined)
+  } finally {
+    reopened.close()
+  }
+})
+await test('a chat can only move to another PR explicitly, and stale panels cannot unlink it', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'perch-chat-links-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const other = { ...ref, number: ref.number + 1 }
+  const [chat, second] = [randomUUID(), randomUUID()] as const
+  const sidebar = new Store(root)
+  const panel = new Store(root)
+  try {
+    assert.ok(panel.linkChat(ref, head, chat, false))
+    assert.ok(sidebar.linkChat(ref, head, second, false))
+    assert.equal(panel.linkChat(other, head, chat, false), false)
+    assert.deepEqual(
+      sidebar.reviewChats().map((link) => link.id),
+      [second, chat],
+    )
+    assert.ok(panel.linkChat(other, head, chat, true))
+    sidebar.forgetChat(ref, chat)
+    assert.equal(panel.reviewChats().length, 2)
+    assert.ok(panel.linkChat(other, 'b'.repeat(40), chat, false))
+  } finally {
+    sidebar.close()
+    panel.close()
+  }
+  const reopened = new Store(root)
+  try {
+    assert.deepEqual(
+      reopened.reviewChats().map((link) => [key(link), link.id, link.head]),
+      [
+        [key(other), chat, 'b'.repeat(40)],
+        [key(ref), second, head],
+      ],
+    )
   } finally {
     reopened.close()
   }

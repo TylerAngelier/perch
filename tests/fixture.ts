@@ -26,10 +26,10 @@ type Metrics = {
 }
 type TestProcess = typeof globalThis & {
   perchMetrics?: () => Metrics
-  hold?: { method: 'viewed' | 'publish'; gate: PromiseWithResolvers<boolean> }
+  hold?: { method: 'viewed' | 'publish' | 'summary'; gate: PromiseWithResolvers<boolean> }
 }
 
-export async function holdWrite(app: ElectronApplication, method: 'viewed' | 'publish') {
+export async function holdWrite(app: ElectronApplication, method: 'viewed' | 'publish' | 'summary') {
   await app.evaluate((_, method) => {
     const process: TestProcess = globalThis
     process.hold = { method, gate: Promise.withResolvers<boolean>() }
@@ -199,6 +199,7 @@ export async function fixture(
                 settings,
                 profile: {
                   host: 'fixture.example.test',
+                  profileId: '00000000-0000-4000-8000-000000000143',
                   login: 'reviewer',
                   name: 'Test Reviewer',
                   gh: 'gh',
@@ -323,13 +324,17 @@ export async function fixture(
               }
               return id
             }
-            case 'summary':
+            case 'summary': {
+              const summaryRevision = crypto.randomUUID()
               Object.assign(local.drafts, {
                 summary: p.summary,
                 summaryHead: p.head,
                 verdict: p.verdict,
+                summaryRevision,
               })
-              return
+              _e.sender.send('perch:event', { kind: 'local', ref: p.ref })
+              return summaryRevision
+            }
             case 'viewed':
               for (const f of data.files) {
                 if (p.paths.includes(f.path)) {

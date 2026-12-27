@@ -1,6 +1,8 @@
 {
   "entry": [
     "src/main/main.ts",
+    "src/main/chatgpt/server.ts",
+    "src/ui/chatgpt/entry.ts",
     "src/main/preload.ts",
     "src/main/intelligence/worker.ts",
     "src/ui/app.tsx",
@@ -9,7 +11,7 @@
     "tests/**/*.test.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/**/*.ts", "*.ts"],
-  "ignoreBinaries": ["gitleaks", "iconutil", "lipo", "openssl"],
+  "ignoreBinaries": ["codex", "gitleaks", "iconutil", "lipo", "openssl"],
   "ignoreDependencies": [
     "@fontsource-variable/inter",
     "@fontsource-variable/jetbrains-mono",

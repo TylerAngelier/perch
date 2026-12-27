@@ -1,3 +1,4 @@
+import { agentName } from './surface'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
 import {
@@ -113,7 +114,7 @@ function Comment({ post, quote }: { post: Post; quote?: (text: string) => void }
               })
             }
           >
-            Ask Codex
+            Ask {agentName}
           </MenuItem>
           {own && !pending && post.canEdit && (
             <>
@@ -283,7 +284,7 @@ export function Thread({
           </button>
         )}
         <IconBtn
-          label="Ask Codex about this discussion"
+          label={'Ask ' + agentName + ' about this discussion'}
           icon={PanelRight}
           size={14}
           onClick={askThread}

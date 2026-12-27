@@ -1,0 +1,465 @@
+/* The same surface can move between the ChatGPT sidebar and a narrow conversation.
+   Query the room left by host controls, including any docked composer. */
+html[data-chatgpt] {
+  --perch-insets: var(--perch-safe-top, 0px) var(--perch-safe-right, 0px) var(--perch-safe-bottom, 0px)
+    var(--perch-safe-left, 0px);
+  --perch-width: calc(100vw - var(--perch-safe-left, 0px) - var(--perch-safe-right, 0px));
+  --perch-height: calc(100vh - var(--perch-safe-top, 0px) - var(--perch-safe-bottom, 0px));
+
+  body {
+    padding: var(--perch-insets);
+    container: perch / inline-size;
+  }
+  .titlebar,
+  .boot {
+    -webkit-app-region: no-drag;
+  }
+  .boot {
+    padding: 20px;
+    overflow: auto;
+    justify-content: safe center;
+  }
+  .titlebar {
+    padding-inline: 10px;
+    height: 44px;
+  }
+  .titlebar .drag {
+    min-width: 0;
+  }
+  .dialog {
+    inset: var(--perch-insets);
+  }
+  .dialog,
+  .nav-card {
+    max-width: calc(var(--perch-width) - 24px);
+    max-height: calc(var(--perch-height) - 24px);
+  }
+  .palette {
+    margin-top: min(9vh, 48px);
+    max-height: calc(var(--perch-height) - 60px);
+  }
+  .preferences .dialog-content {
+    height: min(580px, var(--perch-height) - 100px);
+  }
+  .menu {
+    max-width: calc(var(--perch-width) - 16px);
+    max-height: calc(var(--perch-height) - 16px);
+  }
+  .toasts[popover] {
+    bottom: calc(var(--perch-safe-bottom, 0px) + 38px);
+    left: calc(var(--perch-safe-left, 0px) + var(--perch-width) / 2);
+    max-width: min(580px, var(--perch-width) - 24px);
+  }
+  .metadata .repo-btn {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .pr-top-actions,
+  .metadata .repo-btn .muted {
+    flex: none;
+  }
+  .dialog > header .sub {
+    overflow-wrap: anywhere;
+  }
+  .inbox-head h1 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .inbox-head .coverage {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  @container perch (max-width: 860px) {
+    .inbox-body {
+      flex-direction: column;
+    }
+    .inbox-content {
+      min-height: 0;
+    }
+    .inbox-rail,
+    .settings-nav {
+      flex-direction: row;
+      align-items: center;
+      width: auto;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 5px 8px;
+    }
+    .inbox-nav,
+    .nav-bottom {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      border: none;
+      padding: 0;
+    }
+    .inbox-nav h4 {
+      margin: 0 10px 0 16px;
+    }
+    .inbox-nav h4:first-child,
+    .statusbar span:has(kbd),
+    .review-nav .delta {
+      display: none;
+    }
+    .nav-item {
+      width: auto;
+      min-height: 31px;
+      margin: 0;
+      gap: 7px;
+      padding: 6px 9px;
+    }
+    .saved-row .nav-item,
+    .nav-item.recent {
+      max-width: 210px;
+    }
+    .saved-row > .icon-btn {
+      opacity: 1;
+      top: 2px;
+    }
+    .preferences .dialog-content {
+      flex-direction: column;
+    }
+    .settings-nav > .sub {
+      flex: none;
+      white-space: nowrap;
+    }
+    .settings-body {
+      min-height: 0;
+    }
+    .inbox-head {
+      padding: 13px 15px;
+    }
+    .inbox-head .controls {
+      margin-top: 10px;
+    }
+    .statusbar {
+      padding-inline: 10px;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .inbox-wrap .statusbar .row {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .statusbar .online {
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .review-nav nav {
+      gap: 0;
+    }
+    .review-nav nav > button {
+      gap: 4px;
+      padding-inline: 6px;
+    }
+    .review-nav > .row > .btn:not(.toggle-chat, .resume-review) {
+      /* Drafts are also available from the footer and Finish review. */
+      display: none;
+    }
+  }
+
+  @container perch (max-width: 720px) {
+    .titlebar .command-btn {
+      padding-inline: 7px;
+      font-size: 0;
+      gap: 0;
+    }
+    .command-btn kbd,
+    .inbox-head kbd,
+    .triage-stats,
+    .review-nav nav > button > svg {
+      display: none;
+    }
+    .triage-row .repo-name {
+      max-width: 52%;
+    }
+    .pr-heading {
+      gap: 8px;
+    }
+    .pr-heading h1 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.3;
+    }
+    .review-nav {
+      height: 38px;
+    }
+    .diff-layout {
+      position: relative;
+    }
+    .file-tree {
+      position: absolute;
+      inset: 0 auto 0 0;
+      min-width: min(290px, 86%);
+      box-shadow: var(--shadow);
+    }
+    .file-tree > .resize-grip {
+      display: none;
+    }
+    .nav-quick .nav-tabs,
+    .dialog > footer,
+    .editor-controls,
+    .thread-actions {
+      flex-wrap: wrap;
+    }
+    .shortcut-grid {
+      grid-template-columns: 1fr;
+    }
+    .timeline,
+    .checks-list,
+    .overview-grid,
+    .preference-content {
+      padding: 14px;
+    }
+    .timeline-filters .segment,
+    .checks-list .segment {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .timeline-filters .searchbox {
+      max-width: none;
+    }
+  }
+
+  @container perch (max-width: 600px) {
+    .titlebar {
+      padding-inline: 6px;
+      gap: 2px;
+    }
+    .titlebar:has(.tab) .home {
+      font-size: 0;
+      gap: 0;
+      padding-inline: 6px;
+    }
+    .titlebar:has(.tab) .home :is(.sep, svg:not(.brand)),
+    .pr-info .time,
+    .review-nav .count,
+    .ci-summary {
+      display: none;
+    }
+    .tab-go .ellipsis {
+      max-width: 20cqw;
+    }
+    .inbox-head:not(.triage-head) .controls {
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    .inbox-head:not(.triage-head) .searchbox {
+      flex-basis: calc(100% - 40px);
+    }
+    .pr-row {
+      padding-inline: 12px 6px;
+    }
+    .pr-meta {
+      overflow: hidden;
+    }
+    .pr-meta .repo-name {
+      direction: rtl;
+      text-align: left;
+    }
+    /* Keep triageWindow's 65px row height and all three actions. */
+    .triage-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(84px, max-content);
+      grid-template-rows: 1fr 1fr;
+      gap: 0 6px;
+    }
+    .triage-row > .pr-main {
+      grid-row: 1 / -1;
+    }
+    .triage-row > span.row {
+      grid-area: 2 / 2;
+      justify-self: end;
+      margin-right: 62px;
+    }
+    .triage-act,
+    .triage-tools {
+      width: auto;
+      justify-self: end;
+    }
+    .triage-tools {
+      grid-area: 2 / 2;
+    }
+    .triage-act {
+      grid-area: 1 / 2;
+    }
+    .pr-header {
+      padding-inline: 10px;
+    }
+    .pr-heading > .row,
+    .metadata {
+      gap: 6px;
+    }
+    .pr-heading h1 {
+      font-size: 15px;
+    }
+    .pr-heading .btn {
+      font-size: 12px;
+      padding-inline: 7px;
+      gap: 4px;
+    }
+    .code-view {
+      --diffs-min-number-column-width: 30px;
+      --diffs-font-size: 12px;
+    }
+    .inlay {
+      padding-inline: 7px;
+    }
+    .dialog > header,
+    .dialog > footer,
+    .dialog:not(.preferences, .palette, .nav-quick) .dialog-content {
+      padding: 12px 14px;
+    }
+    .perch-ask textarea.input {
+      padding: 10px;
+      overflow-wrap: anywhere;
+    }
+    .perch-ask textarea.input[readonly] {
+      field-sizing: content;
+      height: auto;
+      min-height: 125px;
+      max-height: min(550px, var(--perch-height) - 270px);
+    }
+    .snooze-grid,
+    .meta-panel {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+    .snooze-custom {
+      flex-wrap: wrap;
+    }
+    .post-meta {
+      flex-wrap: wrap;
+      row-gap: 5px;
+    }
+    .post-meta strong {
+      max-width: 50%;
+      white-space: nowrap;
+    }
+    .post-meta .badge {
+      order: 1;
+    }
+  }
+
+  @container perch (max-width: 480px) {
+    .inbox-head {
+      padding: 10px 12px;
+    }
+    .inbox-head h1 {
+      font-size: 18px;
+    }
+    .titlebar .instance {
+      display: none;
+    }
+    .inbox-head .controls > .btn,
+    .nav-toolbar > .btn,
+    .statusbar .bare:last-child {
+      font-size: 0;
+      gap: 0;
+      padding-inline: 8px;
+    }
+    .inbox-head .segment {
+      flex: 1;
+    }
+    .inbox-head .segment button {
+      flex: 1;
+      padding-inline: 4px;
+    }
+    .pr-info {
+      gap: 5px;
+    }
+    .pr-heading .status {
+      font-size: 0;
+      gap: 0;
+      padding: 4px;
+    }
+    .review-nav nav > button {
+      padding-inline: 4px;
+    }
+    .review-nav .toggle-chat {
+      padding-inline: 5px;
+    }
+    .timeline .segment button {
+      padding-inline: 5px;
+      font-size: 11.5px;
+    }
+    .nav-quick footer > .grow {
+      flex: auto;
+    }
+    .dialog.nav-quick > footer {
+      gap: 4px;
+      padding-inline: 10px;
+    }
+    .diff-toolbar .compact-actions {
+      flex: none;
+    }
+    .statusbar {
+      gap: 3px;
+      padding-inline: 6px;
+    }
+    .verdicts {
+      flex-direction: column;
+    }
+    .finish footer .grow {
+      flex-basis: 100%;
+    }
+    .theme-options button {
+      flex-direction: column;
+    }
+    .sheet-head,
+    .sheet-row,
+    .sheet .description,
+    .check-head,
+    .post {
+      padding-inline: 11px;
+    }
+    .check-open .time {
+      display: none;
+    }
+  }
+
+  @container perch (max-width: 430px) {
+    .perch-ask footer .btn {
+      flex: 1;
+    }
+    .perch-ask footer .ghost {
+      flex-basis: 100%;
+    }
+  }
+  @container perch (max-width: 400px) {
+    .perch-ask textarea.input:not(.context) {
+      font-size: 12.5px;
+      letter-spacing: -0.01em;
+    }
+    .share-context summary {
+      gap: 5px;
+      padding-inline: 8px;
+    }
+    .metadata .branch > :not(:first-child) {
+      display: none;
+    }
+    .diff-toolbar .segment button {
+      font-size: 0;
+      gap: 0;
+    }
+    .diff-toolbar .segment button svg {
+      display: block;
+    }
+  }
+  @container perch (max-width: 340px) {
+    .review-nav .toggle-chat {
+      font-size: 0;
+      gap: 0;
+      padding-inline: 8px;
+    }
+  }
+}

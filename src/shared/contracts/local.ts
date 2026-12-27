@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { refSchema, draftSchema, verdictSchema, filePath } from './common'
+import { refSchema, draftSchema, verdictSchema, filePath, shaSchema } from './common'
 
 export const threadLink = z.object({
   id: z.string(),
@@ -50,7 +50,6 @@ const draft = draftSchema.extend({
     .max(65_536)
     .refine((body) => !!body.trim()),
   id: z.string(),
-  revision: z.uuid().optional(),
   origin: z.enum(['you', 'codex']),
   created: z.number(),
 })
@@ -63,6 +62,7 @@ export const localState = z.object({
     summary: z.string(),
     verdict: verdictSchema,
     summaryHead: z.string().optional(),
+    summaryRevision: z.uuid().optional(),
   }),
   threads: z.array(threadLink),
   active: z.string().nullable(),
@@ -79,7 +79,14 @@ export const emptyLocal: PRLocal = {
   active: null,
   workspace: null,
 }
+export const linkedReview = refSchema.extend({
+  id: z.uuid(),
+  head: shaSchema,
+  updated: z.number().int().nonnegative(),
+})
+export type LinkedReview = z.infer<typeof linkedReview>
 export const indexItem = refSchema.extend({
+  chats: z.array(linkedReview).optional(),
   title: z.string(),
   count: z.number(),
   threads: z.number(),

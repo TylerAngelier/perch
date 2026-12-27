@@ -10,6 +10,7 @@ export type DiffScope = z.infer<typeof diffScope>
 export const fullPR = { kind: 'full' } as const
 
 export const profileSchema = z.object({
+  profileId: z.uuid().optional(),
   host: z.string(),
   login: z.string(),
   name: z.string(),

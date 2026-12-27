@@ -1,3 +1,4 @@
+import { inChatGPT } from '../surface'
 import { useState } from 'react'
 import {
   ArrowDown,
@@ -169,24 +170,26 @@ export function InboxOptions({ close }: { close: () => void }) {
         </>
       }
     >
-      <div className="segment">
-        <button
-          type="button"
-          className={!alerts ? 'selected' : ''}
-          aria-pressed={!alerts}
-          onClick={() => select(false)}
-        >
-          Sections
-        </button>
-        <button
-          type="button"
-          className={alerts ? 'selected' : ''}
-          aria-pressed={alerts}
-          onClick={() => select(true)}
-        >
-          Notifications
-        </button>
-      </div>
+      {!inChatGPT && (
+        <div className="segment">
+          <button
+            type="button"
+            className={!alerts ? 'selected' : ''}
+            aria-pressed={!alerts}
+            onClick={() => select(false)}
+          >
+            Sections
+          </button>
+          <button
+            type="button"
+            className={alerts ? 'selected' : ''}
+            aria-pressed={alerts}
+            onClick={() => select(true)}
+          >
+            Notifications
+          </button>
+        </div>
+      )}
       {alerts ? (
         <>
           <label className="row">

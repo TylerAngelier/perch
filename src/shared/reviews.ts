@@ -20,6 +20,7 @@ export function visibleDraft(scope: DiffScope, head: string, d: Draft) {
 }
 
 const submitted = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED'])
+export const isSubmittedReviewState = (state?: string) => submitted.has(state || '')
 
 export type SubmittedReview = Post & { submittedAt: string }
 
@@ -34,7 +35,7 @@ export function myReviews(activity?: Activity): Array<SubmittedReview> {
       (p): p is SubmittedReview =>
         p.kind === 'review' &&
         !!p.viewerDidAuthor &&
-        submitted.has(p.state || '') &&
+        isSubmittedReviewState(p.state) &&
         !!p.submittedAt &&
         Number.isFinite(Date.parse(p.submittedAt)),
     )

@@ -41,7 +41,7 @@ import {
 } from '../core'
 import { Dialog, Failure, IconBtn, Loading, Menu, MenuItem, Spinner } from '../components'
 import { useReview } from '../reviewContext'
-import type { Attachment } from '../reviewContext'
+import type { Attachment } from '../surface'
 import { Timeline } from './timeline'
 import { Composer, Approval } from './composer'
 import { useWork, WorkPanel } from './worktree'

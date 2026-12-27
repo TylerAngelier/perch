@@ -1,3 +1,4 @@
+import { inChatGPT } from '../surface'
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
@@ -85,7 +86,9 @@ export function Controls({ model }: { model: InboxView }) {
             value={text}
             placeholder={
               conversations
-                ? 'Search PRs and Codex thread names…'
+                ? inChatGPT
+                  ? 'Search review chats by PR or revision…'
+                  : 'Search PRs and Codex thread names…'
                 : local
                   ? 'Search local drafts'
                   : 'Search titles, paste a PR link, or use GitHub filters…'

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -12,7 +12,7 @@ import { clsx } from 'clsx'
 import { draftRevision } from '../../shared/domain'
 import type { Draft, Verdict } from '../../shared/domain'
 import { call, err } from '../api'
-import { rangeName, short, useApp, usePublisher } from '../core'
+import { localChanged, rangeName, short, useApp, usePublisher } from '../core'
 import { useReview } from '../reviewContext'
 import { Avatar, Dialog, Spinner } from '../components'
 import { Editor, Markdown } from '../markdown'
@@ -31,16 +31,28 @@ export function Finish({ close }: { close: () => void }) {
   const [summary, setSummary] = useState(drafts.summary)
   const [verdict, setVerdict] = useState<Verdict>(pr.canReview ? drafts.verdict : 'COMMENT')
   const [savedAt, setSavedAt] = useState(drafts.summaryHead)
+  const [revision, setRevision] = useState(drafts.summaryRevision)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const saves = useRef(Promise.resolve(drafts.summaryRevision))
   const [included, setIncluded] = useState(
     () =>
       new Set(drafts.comments.filter((c) => c.kind === 'comment' && c.head === pr.head).map((d) => d.id)),
   )
-  const [preview, setPreview] = useState<{ head: string; comments: Array<Draft> }>()
+  const [preview, setPreview] = useState<{
+    head: string
+    comments: Array<Draft>
+    revision: string | undefined
+  }>()
   const notes = drafts.comments.filter((c) => c.kind === 'note')
   const comments = drafts.comments.filter((c) => c.kind === 'comment')
   const selected = comments.filter((c) => included.has(c.id))
   const send = preview?.comments ?? selected
-  const startPreview = () => setPreview({ head: pr.head, comments: selected })
+  const startPreview = () => {
+    if (!saving) {
+      setPreview({ head: pr.head, comments: selected, revision })
+    }
+  }
   const changed =
     preview &&
     (preview.head !== pr.head ||
@@ -49,38 +61,64 @@ export function Finish({ close }: { close: () => void }) {
         const current = selected[i]
         return !current || draftRevision(current) !== draftRevision(d)
       }))
-  const stale = !!summary.trim() && !!savedAt && savedAt !== pr.head
-  const reason = changed
-    ? 'The review changed after preview. Go back and check it again.'
-    : newer
-      ? 'Load the latest PR to finish your review.'
-      : pr.state !== 'open'
-        ? 'This pull request is ' + pr.state + '.'
-        : stale
-          ? 'Your summary was written for another revision. Check the current changes and confirm it below.'
-          : send.some((d) => d.head !== pr.head)
-            ? 'Reattach comments on earlier revisions, or uncheck them to keep them locally.'
-            : verdict === 'REQUEST_CHANGES' && !summary.trim()
-              ? 'Add a summary explaining the requested changes.'
-              : verdict === 'COMMENT' && !summary.trim() && !send.length
-                ? 'Write a summary or include at least one comment.'
-                : ''
+  const stale = (!!summary.trim() || verdict !== 'COMMENT') && !!savedAt && savedAt !== pr.head
+  const conflict = !saving && revision !== drafts.summaryRevision
+  const reason =
+    saveError ||
+    (conflict
+      ? 'This summary or verdict changed in another panel. Copy your edits and reopen the review.'
+      : changed
+        ? 'The review changed after preview. Go back and check it again.'
+        : newer
+          ? 'Load the latest PR to finish your review.'
+          : pr.state !== 'open'
+            ? 'This pull request is ' + pr.state + '.'
+            : stale
+              ? 'Your summary was written for another revision. Check the current changes and confirm it below.'
+              : send.some((d) => d.head !== pr.head)
+                ? 'Reattach comments on earlier revisions, or uncheck them to keep them locally.'
+                : verdict === 'REQUEST_CHANGES' && !summary.trim()
+                  ? 'Add a summary explaining the requested changes.'
+                  : verdict === 'COMMENT' && !summary.trim() && !send.length
+                    ? 'Write a summary or include at least one comment.'
+                    : '')
   const save = (body: string, decision: Verdict, head = pr.head) => {
     setSummary(body)
     setVerdict(decision)
     setSavedAt(head)
-    void call('summary', { ref: refId, head, summary: body, verdict: decision }).catch((error: unknown) =>
-      toast(err(error), true),
+    // Every keystroke must build on this editor's last acknowledged save.
+    // Never adopt another panel's revision behind an open editor or preview.
+    setSaving(true)
+    const request = saves.current.then((summaryRevision) =>
+      call('summary', { ref: refId, head, summary: body, verdict: decision, summaryRevision }),
+    )
+    saves.current = request
+    void request.then(
+      (next) => {
+        if (request === saves.current) {
+          setRevision(next)
+          setSaving(false)
+        }
+      },
+      (error: unknown) => {
+        if (request === saves.current) {
+          setSaving(false)
+          setSaveError(err(error))
+          toast(err(error), true)
+          localChanged(refId)
+        }
+      },
     )
   }
   function submit() {
-    if (!preview || reason || pending) {
+    if (!preview || reason || pending || saving) {
       return
     }
     void write(
       {
         type: 'submit',
         draftRevisions: preview.comments.map(draftRevision),
+        summaryRevision: preview.revision,
         summary,
         verdict,
         head: preview.head,
@@ -95,7 +133,7 @@ export function Finish({ close }: { close: () => void }) {
       width={695}
       className="finish"
       close={close}
-      busy={pending}
+      busy={pending || saving}
       footer={
         <>
           <div className="row grow sub">
@@ -106,15 +144,15 @@ export function Finish({ close }: { close: () => void }) {
           <button
             type="button"
             className="btn"
-            disabled={pending}
+            disabled={pending || saving}
             onClick={() => (preview ? setPreview(undefined) : close())}
           >
-            {preview ? 'Back' : 'Save and close'}
+            {preview ? 'Back' : saveError || conflict ? 'Close' : 'Save and close'}
           </button>
           <button
             type="button"
             className={clsx('btn', preview && verdict === 'REQUEST_CHANGES' ? 'destructive' : 'primary')}
-            disabled={pending || !!reason}
+            disabled={pending || saving || !!reason}
             onClick={preview ? submit : startPreview}
           >
             {pending ? <Spinner /> : preview ? <Send size={14} /> : null}
@@ -162,7 +200,9 @@ export function Finish({ close }: { close: () => void }) {
           <>
             <div className="spaced">
               <h3>Review summary</h3>
-              <span className="sub">Saved locally</span>
+              <span className="sub">
+                {saving ? 'Saving…' : saveError || conflict ? 'Check changes' : 'Saved locally'}
+              </span>
             </div>
             <Editor
               value={summary}

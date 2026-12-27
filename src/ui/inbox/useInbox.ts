@@ -5,6 +5,7 @@ import type { InboxFilter, Ref } from '../../shared/domain'
 import { otherHost } from '../../shared/host'
 import { call } from '../api'
 import { command, editable, isElement, useApp, useDebounce } from '../core'
+import { inChatGPT } from '../surface'
 import { directTarget, localRows, remoteRows, selectedIndex } from './model'
 import type { Selection } from './model'
 
@@ -67,10 +68,13 @@ export function useResults(
 export function useInbox(visible: boolean, filter: InboxFilter) {
   const { profile, prefs, recent, open } = useApp()
   const { view, query: text, state, sort, order } = filter
-  const term = useDebounce(text.trim(), 300)
-  const other = otherHost(text, profile.host)
-  const target = directTarget(text, profile.host, prefs.repos)
   const conversations = view === 'conversations'
+  const historySearch = inChatGPT && conversations
+  const debounced = useDebounce(text.trim(), 300)
+  const term = historySearch ? text.trim() : debounced
+  const other = otherHost(text, profile.host)
+  // The history row can resume or unlink a chat even after GitHub access was lost.
+  const target = historySearch ? null : directTarget(text, profile.host, prefs.repos)
   const local = view === 'drafts' || conversations
   const destination: 'codex' | 'drafts' | undefined = conversations
     ? 'codex'
@@ -99,7 +103,10 @@ export function useInbox(visible: boolean, filter: InboxFilter) {
     refetchInterval: visible && prefs.autoRefresh ? 120_000 : false,
   })
   const rows = useMemo(() => remoteRows(query.data?.pages || []), [query.data])
-  const recentRows = useMemo(() => localRows(recent, conversations, term), [recent, conversations, term])
+  const recentRows = useMemo(() => {
+    const exact = historySearch ? directTarget(term, profile.host, prefs.repos) : null
+    return localRows(recent, conversations, term, exact)
+  }, [recent, conversations, term, historySearch, profile.host, prefs.repos])
   const selection = useResults(
     local ? recentRows.filtered : rows,
     JSON.stringify(queryKey),

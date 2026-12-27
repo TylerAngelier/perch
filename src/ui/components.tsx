@@ -27,6 +27,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { err } from './api'
 import { safeColor, useApp, isElement } from './core'
+import { inChatGPT } from './surface'
 import { publicHost } from '../shared/host'
 import type { ListItem } from '../shared/domain'
 export function IconBtn({
@@ -294,6 +295,14 @@ export function Dialog({
     document.body,
   )
 }
+
+// Fixed overlays use viewport coordinates even when ChatGPT reserves room
+// for its composer. The host can change these insets without resizing the frame.
+export function popupBounds() {
+  const panel = inChatGPT ? document.getElementById('root')?.getBoundingClientRect() : undefined
+  return panel ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight)
+}
+
 type MenuChildren = ReactNode | ((close: () => void) => ReactNode)
 export function Menu({
   label,
@@ -331,17 +340,20 @@ export function Menu({
         return
       }
       const b = triggerRef.current.getBoundingClientRect()
-      const height = box.current.offsetHeight
+      const bounds = popupBounds()
+      const height = inChatGPT ? box.current.scrollHeight : box.current.offsetHeight
+      const menuWidth = inChatGPT ? box.current.offsetWidth : width
       const left = Math.max(
-        8,
-        Math.min(window.innerWidth - width - 8, align === 'end' ? b.right - width : b.left),
+        bounds.left + 8,
+        Math.min(bounds.right - menuWidth - 8, align === 'end' ? b.right - menuWidth : b.left),
       )
-      const above = b.bottom + height + 8 > innerHeight && b.top > innerHeight / 2
+      const above = b.bottom + height + 8 > bounds.bottom && b.top > bounds.top + bounds.height / 2
+      const space = above ? b.top - bounds.top : bounds.bottom - b.bottom
       setPlace({
         left,
         top: above ? undefined : b.bottom + 5,
         bottom: above ? innerHeight - b.top + 5 : undefined,
-        maxHeight: Math.max(120, above ? b.top - 18 : innerHeight - b.bottom - 18),
+        maxHeight: Math.max(inChatGPT ? 0 : 120, space - 18),
       })
     }
     position()
@@ -384,11 +396,13 @@ export function Menu({
     }
     document.addEventListener('pointerdown', out, true)
     window.addEventListener('resize', position)
+    window.addEventListener('perch-theme', position)
     window.addEventListener('keydown', key, true)
     document.addEventListener('scroll', scroll, true)
     return () => {
       document.removeEventListener('pointerdown', out, true)
       window.removeEventListener('resize', position)
+      window.removeEventListener('perch-theme', position)
       window.removeEventListener('keydown', key, true)
       document.removeEventListener('scroll', scroll, true)
     }

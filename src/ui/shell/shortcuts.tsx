@@ -1,3 +1,4 @@
+import { inChatGPT } from '../surface'
 import { useEffect } from 'react'
 import { command, editable } from '../core'
 import { Dialog } from '../components'
@@ -104,7 +105,7 @@ const shortcuts = [
     'Review',
     [
       ['1 · 2 · 3 · 4', 'Overview, files, discussion, checks'],
-      ['C', 'Toggle Codex'],
+      ['C', inChatGPT ? 'Ask ChatGPT' : 'Toggle Codex'],
       ['⌘ ⇧ ↵', 'Finish review'],
       ['⌘ ↵', 'Save or send in editor'],
       ['I · Esc', 'Back to inbox'],

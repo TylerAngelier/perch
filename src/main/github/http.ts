@@ -139,6 +139,16 @@ export class GitHubHTTP {
     gh.authorized = Promise.resolve(token)
     return { client: gh, user }
   }
+  // A long-lived plugin can outlast a gh auth switch or logout. Compare the
+  // current CLI credential in memory without revealing it or consuming API quota.
+  async hasCurrentCredential() {
+    const cached = this.authorized
+    if (!cached) {
+      return false
+    }
+    const current = await this.getToken().catch(() => undefined)
+    return !!current && current === (await cached)
+  }
   private async token() {
     if (!this.authorized) {
       this.authorized = this.getToken()

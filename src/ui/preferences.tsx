@@ -1,3 +1,4 @@
+import { inChatGPT } from './surface'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -123,19 +124,23 @@ function General() {
         on={prefs.hideGenerated}
         toggle={(hideGenerated) => save({ hideGenerated })}
       />
-      <Option
-        title="Use the TypeScript language server"
-        description="For JavaScript and TypeScript, use an installed native server when an existing Perch checkout matches the revision. Other lookups use the local structural index."
-        on={prefs.semanticNavigation}
-        toggle={(semanticNavigation) => save({ semanticNavigation })}
-      />
-      <h3>Desktop</h3>
-      <Option
-        title="Codex notifications"
-        description="When Perch is in the background, notify me when a turn finishes or needs attention."
-        on={prefs.notify}
-        toggle={(notify) => save({ notify })}
-      />
+      {!inChatGPT && (
+        <>
+          <Option
+            title="Use the TypeScript language server"
+            description="For JavaScript and TypeScript, use an installed native server when an existing Perch checkout matches the revision. Other lookups use the local structural index."
+            on={prefs.semanticNavigation}
+            toggle={(semanticNavigation) => save({ semanticNavigation })}
+          />
+          <h3>Desktop</h3>
+          <Option
+            title="Codex notifications"
+            description="When Perch is in the background, notify me when a turn finishes or needs attention."
+            on={prefs.notify}
+            toggle={(notify) => save({ notify })}
+          />
+        </>
+      )}
       <div className="stack box">
         <div className="row">
           <Brand size={18} />
@@ -144,11 +149,16 @@ function General() {
         <div className="sub">
           {profile.gh}
           <br />
-          {codex.isPending ? 'Checking Codex CLI…' : codex.data || 'Codex CLI was not detected.'}
+          {inChatGPT
+            ? 'ChatGPT extension'
+            : codex.isPending
+              ? 'Checking Codex CLI…'
+              : codex.data || 'Codex CLI was not detected.'}
         </div>
         <p className="sub">
-          Reviews and conversations stay on this Mac until you publish to GitHub or send a message to
-          Codex.
+          {inChatGPT
+            ? 'The extension stores drafts separately from standalone Perch. ChatGPT can read opened revisions and save draft comments. You submit reviews from Perch.'
+            : 'Reviews and conversations stay on this Mac until you publish to GitHub or send a message to Codex.'}
         </p>
       </div>
     </div>
@@ -179,8 +189,11 @@ function GitHub() {
       </div>
       <HostPicker current={profile.host} />
       <p className="sub">
-        Each host and account has its own drafts, chats, worktrees and settings. To change accounts on
-        this host, quit Perch, run <code>gh auth switch --hostname {profile.host}</code> and reopen.
+        {inChatGPT
+          ? 'Each host and account has its own drafts, chat links and settings. To change accounts, run '
+          : 'Each host and account has its own drafts, chats, worktrees and settings. To change accounts on this host, quit Perch, run '}
+        <code>gh auth switch --hostname {profile.host}</code>
+        {inChatGPT ? ' and reopen this panel.' : ' and reopen.'}
       </p>
       <Option
         title="Refresh automatically"
@@ -476,7 +489,7 @@ function Worktrees() {
 }
 export function Preferences({ initial, close }: { initial: string; close: () => void }) {
   const [page, set] = useState(
-    initial === 'workspaces' ? 'worktrees' : initial === 'github' ? 'github' : 'general',
+    initial === 'workspaces' && !inChatGPT ? 'worktrees' : initial === 'github' ? 'github' : 'general',
   )
   const { version } = useApp()
   return (
@@ -488,17 +501,19 @@ export function Preferences({ initial, close }: { initial: string; close: () => 
             ['github', 'GitHub', UserRound],
             ['worktrees', 'Worktrees', FolderGit2],
           ] as const
-        ).map(([k, n, Icon]) => (
-          <button
-            type="button"
-            key={k}
-            className={clsx('nav-item', page === k && 'selected')}
-            onClick={() => set(k)}
-          >
-            <Icon size={15} />
-            {n}
-          </button>
-        ))}
+        ).map(([k, n, Icon]) =>
+          inChatGPT && k === 'worktrees' ? null : (
+            <button
+              type="button"
+              key={k}
+              className={clsx('nav-item', page === k && 'selected')}
+              onClick={() => set(k)}
+            >
+              <Icon size={15} />
+              {n}
+            </button>
+          ),
+        )}
         <button
           type="button"
           className="nav-item"

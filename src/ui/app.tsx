@@ -1,3 +1,4 @@
+import { extension } from './surface'
 import { HostPicker } from './host'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -85,7 +86,12 @@ function Desktop({ info }: { info: Result<'init'> }) {
   const [landing, setLanding] = useState<Landing>()
   const [question, setQuestion] = useState<Confirm>()
   const [notices, setNotices] = useState<Array<ToastNotice>>([])
-  const recent = useQuery({ queryKey: ['index'], queryFn: () => call('index', undefined) }).data || []
+  const recent =
+    useQuery({
+      queryKey: ['index'],
+      queryFn: () => call('index', undefined),
+      refetchInterval: extension ? 10_000 : false,
+    }).data || []
   const active = useQuery({
     queryKey: ['active'],
     queryFn: () => call('active', undefined),
@@ -171,10 +177,16 @@ function Desktop({ info }: { info: Result<'init'> }) {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const theme = () =>
       (document.documentElement.dataset.theme =
-        prefs.theme === 'system' ? (media.matches ? 'dark' : 'light') : prefs.theme)
+        prefs.theme === 'system'
+          ? (extension?.theme() ?? (media.matches ? 'dark' : 'light'))
+          : prefs.theme)
     theme()
     media.addEventListener('change', theme)
-    return () => media.removeEventListener('change', theme)
+    window.addEventListener('perch-theme', theme)
+    return () => {
+      media.removeEventListener('change', theme)
+      window.removeEventListener('perch-theme', theme)
+    }
   }, [prefs.theme])
   useEffect(
     () =>
@@ -299,10 +311,22 @@ const root = document.getElementById('root')
 if (!root) {
   throw new Error('Missing application root.')
 }
-createRoot(root).render(
-  <Boundary>
-    <QueryClientProvider client={cache}>
-      <Boot />
-    </QueryClientProvider>
-  </Boundary>,
-)
+const renderer = createRoot(root)
+let panel = 0
+function render() {
+  renderer.render(
+    <Boundary>
+      <QueryClientProvider key={panel} client={cache}>
+        <Boot />
+      </QueryClientProvider>
+    </Boundary>,
+  )
+}
+render()
+if (extension) {
+  window.addEventListener('perch-reconnect', () => {
+    cache.clear()
+    panel++
+    render()
+  })
+}

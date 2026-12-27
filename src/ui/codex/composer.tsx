@@ -21,7 +21,7 @@ import type { AgentCatalog, AgentPrompt, AgentQuestion, AgentSnapshot } from '..
 import { call, err } from '../api'
 import { basename, live, useApp, useCommand, useComposer, useTask } from '../core'
 import { useReview } from '../reviewContext'
-import type { Attachment } from '../reviewContext'
+import type { Attachment } from '../surface'
 import { IconBtn, Menu, MenuItem, Spinner } from '../components'
 
 export function Approval({ id, question: q }: { id: string; question: AgentQuestion }) {

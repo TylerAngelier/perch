@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { runtimeNotices } from './notices.ts'
 import { icon } from './icon.ts'
 import { z } from 'zod'
 
@@ -47,27 +48,8 @@ await writeFile(
 
 // Use the exact runtime module list from the bundler. Keep third-party notices readable outside ASAR.
 const modules = z.array(z.string()).parse(JSON.parse(await readFile('build/modules.json', 'utf8')))
-const metadata = z.object({ name: z.string(), version: z.string(), license: z.string() })
-const notices = await Promise.all(
-  modules.map(async (path) => {
-    const { name, version, license } = metadata.parse(
-      JSON.parse(await readFile(join(path, 'package.json'), 'utf8')),
-    )
-    const licenses = (await readdir(path, { withFileTypes: true })).filter(
-      (d) => d.isFile() && /^(licen[sc]e|copying|notice)\b/i.test(d.name),
-    )
-    const notes = await Promise.all(licenses.map((f) => readFile(join(path, f.name), 'utf8')))
-    if (name === 'lru_map') {
-      notes.push((await readFile(join(path, 'README.md'), 'utf8')).split('# MIT license').at(-1) ?? '')
-    }
-    if (!notes.length) {
-      throw new Error('Check license for ' + name)
-    }
-    return [name + ' ' + version + ' · ' + license, ...notes].join('\n\n')
-  }),
-)
 const notice = join(tmp, 'THIRD-PARTY-NOTICES.txt')
-await writeFile(notice, ['T3 Code', await readFile('vendor/t3/LICENSE', 'utf8'), ...notices].join('\n\n'))
+await writeFile(notice, await runtimeNotices(modules))
 const [folder] = await packager({
   dir,
   name: productName,

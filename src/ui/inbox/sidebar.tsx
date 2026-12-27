@@ -1,3 +1,4 @@
+import { inChatGPT } from '../surface'
 import { Bookmark, FolderGit2, GitPullRequest, Settings2, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { key } from '../../shared/domain'
@@ -73,10 +74,12 @@ export function Sidebar({ model, activeCount }: { model: InboxView; activeCount:
         )}
       </div>
       <div className="nav-bottom">
-        <button type="button" className="nav-item" onClick={() => command('workspaces')}>
-          <FolderGit2 size={16} />
-          Worktrees
-        </button>
+        {!inChatGPT && (
+          <button type="button" className="nav-item" onClick={() => command('workspaces')}>
+            <FolderGit2 size={16} />
+            Worktrees
+          </button>
+        )}
         <button type="button" className="nav-item" onClick={() => command('settings')}>
           <Settings2 size={16} />
           Preferences

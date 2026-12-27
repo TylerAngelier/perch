@@ -1,0 +1,12 @@
+{
+  "name": "perch-local",
+  "interface": { "displayName": "Perch" },
+  "plugins": [
+    {
+      "name": "perch",
+      "source": { "source": "local", "path": "./plugins/perch" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

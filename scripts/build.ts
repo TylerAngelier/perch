@@ -1,3 +1,4 @@
+import { runtimeModules } from './notices.ts'
 import { log } from 'node:console'
 import { build } from 'esbuild'
 import type { BuildOptions } from 'esbuild'
@@ -54,14 +55,7 @@ const outputs = await Promise.all([
   cp('src/ui/index.html', 'build/renderer/index.html'),
 ])
 if (production) {
-  const paths = new Set(outputs.flatMap((x) => (x ? Object.keys(x.metafile?.inputs ?? {}) : [])))
-  const modules = [...paths].flatMap(
-    (p) => p.match(/^(.+\/)?node_modules\/(?:@[^/]+\/)?[^/]+/)?.[0] || [],
-  )
-  await writeFile(
-    'build/modules.json',
-    JSON.stringify([...new Set(modules)].sort((a, b) => a.localeCompare(b))),
-  )
+  await writeFile('build/modules.json', JSON.stringify(runtimeModules(outputs)))
 }
 const sizes = await Promise.all(
   ['main.cjs', 'preload.cjs', 'renderer/app.js', 'renderer/app.css'].map(

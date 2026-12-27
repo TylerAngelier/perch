@@ -1,4 +1,6 @@
+import type { Attachment } from './surface'
 import { createContext, useContext } from 'react'
+import type { RefObject } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type {
   Activity,
@@ -24,16 +26,10 @@ export type Jump = {
   find?: boolean
   token?: number
 }
-export type Attachment = {
-  label: string
-  text: string
-  anchor?: Anchor
-  prompt?: string
-  review?: { head: string; id: string }
-}
 export type FocusEditor = { draft?: Draft; anchor?: Anchor; code?: string; kind?: Draft['kind'] }
 export type ReviewModel = Omit<ReturnType<typeof useComparison>, 'selectScope'> & {
   refId: Ref
+  activeFileRef: RefObject<string | undefined>
   pr: Pull
   newer: Pull | undefined
   setScope: (scope: DiffScope) => void

@@ -37,17 +37,17 @@ function setup(t: TestContext) {
   const alerts: Array<Delivery> = []
   const counts: Array<number> = []
   const messages: Array<number> = []
-  let response: () => Promise<Array<Signal>> = initialResponse
+  let response: (manual: boolean) => Promise<Array<Signal>> = initialResponse
   let blocked = 0
   let calls = 0
-  const make = () =>
+  const make = (database = store) =>
     new InboxSync(
-      store,
+      database,
       {
         blockedUntil: () => blocked,
-        read: async () => {
+        read: async (_prefs, _prior, _signal, manual) => {
           calls++
-          return { items: await response() }
+          return { items: await response(manual) }
         },
       },
       {
@@ -80,6 +80,85 @@ function setup(t: TestContext) {
     },
   }
 }
+await test('separate panel processes merge triage with an outstanding inbox refresh', async (t) => {
+  const { sync, make, store, load } = setup(t)
+  await sync.sync()
+  const peerStore = new Store(store.root)
+  const peer = make(peerStore)
+  try {
+    peer.start()
+    const paused = Promise.withResolvers<Array<Signal>>()
+    load(() => paused.promise)
+    const reading = sync.sync()
+    peer.change({ ref: item, pin: true })
+    sync.change({ ref: item, snooze: { event: 'commit' } })
+    paused.resolve([failed])
+    await reading
+    assert.equal(sync.view().items[0]?.pinned, true)
+    assert.equal(sync.view().items[0]?.section, 'snoozed')
+    peer.refreshLocal()
+    assert.equal(peer.view().items[0]?.section, 'snoozed')
+    peer.change({ ref: item, pin: false })
+    sync.refreshLocal()
+    assert.equal(sync.view().items[0]?.pinned, false)
+    assert.equal(sync.view().items[0]?.section, 'snoozed')
+    const stale = Promise.withResolvers<Array<Signal>>()
+    load(() => stale.promise)
+    const pending = peer.sync()
+    sync.configure(store.patchSettings({ repos: ['other/project'] }))
+    const afterFilter = store.queue()
+    stale.resolve([failed])
+    await pending
+    assert.deepEqual(peerStore.queue(), afterFilter)
+    peer.refreshLocal()
+    assert.equal(peer.view().items.length, 0)
+  } finally {
+    peer.stop()
+    peerStore.close()
+  }
+})
+await test('overlapping panel polls keep the later observation in either completion order', async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const { sync, make, store, load } = setup(t)
+  const peerStore = new Store(store.root)
+  const peer = make(peerStore)
+  try {
+    peer.start()
+    for (const newerFirst of [false, true]) {
+      // The two polls start within one clock tick on separate connections.
+      const first = Promise.withResolvers<Array<Signal>>()
+      const second = Promise.withResolvers<Array<Signal>>()
+      load(() => first.promise)
+      const older = sync.sync()
+      load(() => second.promise)
+      const newer = peer.sync(true)
+      if (newerFirst) {
+        second.resolve([])
+        await newer
+        const latest = peerStore.queue()
+        now++
+        first.resolve([item])
+        await older
+        assert.deepEqual(store.queue(), latest)
+        assert.equal(sync.view().items.length, 0)
+      } else {
+        now++
+        first.resolve([item])
+        await older
+        assert.equal(store.queue()?.items.length, 1)
+        now++
+        second.resolve([])
+        await newer
+        assert.equal(peer.view().items.length, 0)
+        assert.equal(store.queue()?.synced, now)
+      }
+    }
+  } finally {
+    peer.stop()
+    peerStore.close()
+  }
+})
 await test('sync persists marks, badge and event deduplication per account and host', async (t) => {
   const { sync, make, load, alerts, counts, path } = setup(t)
   await sync.sync()
@@ -200,4 +279,28 @@ await test('a verified write during a poll invalidates that response and recheck
   assert.equal(counts.at(-1), 0)
   assert.equal(sync.view().items.length, 0)
   assert.equal(alerts.length, 0)
+})
+
+await test('writes while idle force one refresh on resume with polling disabled', async (t) => {
+  const { sync, load, calls } = setup(t)
+  await sync.sync()
+  sync.stop()
+  const refreshes: Array<boolean> = []
+  load(async (manual) => {
+    refreshes.push(manual)
+    return []
+  })
+  sync.afterWrite()
+  sync.afterWrite()
+  assert.equal(calls(), 1)
+  sync.refreshLocal()
+  sync.start()
+  sync.open()
+  await nextTick()
+  assert.deepEqual(refreshes, [true])
+  assert.equal(sync.view().items.length, 0)
+  sync.stop()
+  sync.start()
+  sync.open()
+  assert.equal(calls(), 2)
 })

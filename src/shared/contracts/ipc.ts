@@ -83,8 +83,15 @@ const contract = {
   publish: operation(safeWrite, z.object({ message: z.string(), url: z.string().optional() })),
   local: operation(refSchema, localState.extend({ external: z.boolean() })),
   draft: operation(z.object({ ref: refSchema, draft: draftSchema }), z.string()),
-  drop: operation(z.object({ ref: refSchema, id: z.string().uuid() }), unset),
-  summary: operation(review.extend({ summary: z.string().max(65_000), verdict: verdictSchema }), unset),
+  drop: operation(z.object({ ref: refSchema, id: z.uuid(), revision: z.uuid() }), unset),
+  summary: operation(
+    review.extend({
+      summary: z.string().max(65_000),
+      verdict: verdictSchema,
+      summaryRevision: z.uuid().optional(),
+    }),
+    z.uuid(),
+  ),
   getText: operation(z.object({ ref: refSchema, id: editorId }), z.string()),
   saveText: operation(z.object({ ref: refSchema, id: editorId, text: z.string().max(100_000) }), unset),
   position: operation(positionSchema.extend({ ref: refSchema, scope: z.string().max(160) }), unset),

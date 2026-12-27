@@ -18,6 +18,15 @@ In an active Codex review, the agent can request context including the review su
 
 Perch asks for approval before posting through its Codex posting tool. Commands, other integrations and clients you hand a thread to have their own permissions. Follow your organization's rules before sharing private code or enabling agent access.
 
+## ChatGPT plugin
+
+The [optional Mac plugin](docs/chatgpt.md) runs a local server under your account. It uses the active GitHub CLI login on the selected host. ChatGPT hosts the panel and transports requests and responses, including the review data displayed there. Perch keeps credentials in the local process. There is no hosted Perch service or public tunnel.
+
+- **Ask ChatGPT** prepares an editable message with the PR URL, revisions, a random local profile ID and any attached content. The ID distinguishes GitHub logins and does not grant access by itself. Review that text before sending. ChatGPT controls the conversation, history, model, tools and data settings. The local plugin does not copy conversation transcripts into Perch.
+- When you use the plugin, a conversation can request details for a recently opened PR using its host, profile ID, repository, number and matching head revision. These details can include code, discussion, checks and requested job logs. The mention picker searches recent reviews. The mounted panel can also expose file names, comparison details and the selected path to the agent.
+- Perch’s ChatGPT context tools exclude private notes, local drafts, unpublished review summaries and pending GitHub review comments. The agent can add a local inline draft. Publishing, merging and marking files viewed are panel actions. Content visible on screen or shared through other tools may still enter a conversation.
+- The separate `~/Library/Application Support/Perch ChatGPT/` folder contains per-host and per-login review data, including links between PRs and ChatGPT thread IDs. Those links store the revision and time. Unlinking a chat removes the local association. Removing the plugin leaves drafts and links in place. Quit ChatGPT and save any drafts you need before removing this folder. ChatGPT manages its own history separately.
+
 ## What stays on disk
 
 The default data folder is `~/Library/Application Support/Perch/`. GitHub.com profiles live under `accounts/<login>/` and Enterprise profiles under `hosts/<host>/accounts/<login>/`. The app also stores preferences such as the selected host outside individual profiles.

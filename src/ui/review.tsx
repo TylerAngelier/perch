@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { inChatGPT, extension, agentName } from './surface'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import {
@@ -43,7 +44,8 @@ import {
   checkState,
 } from './components'
 import { ReviewData, anchorOf } from './reviewContext'
-import type { View, Attachment, FocusEditor, Jump } from './reviewContext'
+import type { View, FocusEditor, Jump } from './reviewContext'
+import type { Attachment } from './surface'
 import { Changes } from './diff/changes'
 import { Discussion } from './discussions'
 import { Checks, Overview } from './overview'
@@ -117,6 +119,7 @@ function Workspace({
     landing === 'overview' || landing === 'discussion' || landing === 'checks' ? landing : 'files',
   )
   const [jump, setJump] = useState<Jump>()
+  const activeFileRef = useRef<string | undefined>(undefined)
   const [discussion, setDiscussion] = useState<string>()
   const [chat, setChat] = useState(landing === 'codex' || active.some((a) => key(a.ref) === key(target)))
   const [attachment, attach] = useState<Attachment>()
@@ -319,6 +322,7 @@ function Workspace({
     <ReviewData.Provider
       value={{
         refId,
+        activeFileRef,
         pr,
         newer,
         ...comparison,
@@ -341,6 +345,16 @@ function Workspace({
         editDraft,
       }}
     >
+      {extension && <extension.Tools />}
+      {chat && extension && (
+        <extension.Ask
+          attachment={attachment}
+          close={() => {
+            setChat(false)
+            attach(undefined)
+          }}
+        />
+      )}
       <section className="review-shell">
         <div className="pr-header">
           <div className="spaced pr-topline">
@@ -351,7 +365,7 @@ function Workspace({
                 onClick={() => browse(urlFor(pr, profile.host))}
                 title="Open on GitHub"
               >
-                {pr.repo}
+                <span className="ellipsis">{pr.repo}</span>
                 <span className="muted">#{pr.number}</span>
                 <ArrowUpRight size={12} />
               </button>
@@ -465,14 +479,17 @@ function Workspace({
                   {drafts.length} local
                 </button>
               )}
+              {extension && <extension.Resume pull={pr} />}
               <button
                 type="button"
                 className={clsx('btn sm ghost toggle-chat', chat && 'active')}
-                title="Toggle Codex  C"
+                title={inChatGPT ? 'Ask ChatGPT' : 'Toggle Codex  C'}
+                aria-label={inChatGPT ? 'Ask ChatGPT' : undefined}
                 aria-pressed={chat}
                 onClick={() => setChat((c) => !c)}
               >
-                {agent ? <Spinner size={14} /> : <PanelRight size={15} />}Codex
+                {agent ? <Spinner size={14} /> : <PanelRight size={15} />}
+                {inChatGPT ? 'Ask ChatGPT' : agentName}
                 {agent?.state === 'waiting' && <i className="unread" />}
               </button>
             </div>
@@ -511,7 +528,7 @@ function Workspace({
             {tab === 'discussion' && <Discussion />}
             {tab === 'checks' && <Checks />}
           </div>
-          {chat && (
+          {chat && !inChatGPT && (
             <aside className="codex-rail" style={{ width: expanded || undefined }}>
               <Resize
                 label="Resize Codex"
