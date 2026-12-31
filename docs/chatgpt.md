@@ -30,10 +30,12 @@ The installer builds the panel and local server, registers `dist/chatgpt/` as th
 
 ## Start a review
 
-1. Choose a PR in **Inbox**. You can also use **Open PR** with a URL or `owner/repo#123`. For Enterprise, choose the matching host under **Settings → GitHub** first.
+![Perch in ChatGPT showing a sample PR description and its discussion on Overview](overview.png)
+
+1. Choose a PR in **Inbox**. You can also use **Open PR** with a URL or `owner/repo#123`. For Enterprise, choose the matching host under **Settings → GitHub** first. A PR opens on **Overview** with discussion below the description. Press **3** to jump to the discussion. Links ending in `/files` or `/checks` go straight to that view.
 2. Open **Files** and optionally select a few changed lines. Choose **Ask ChatGPT**. Expand the attachment to check the revision and code. Edit the question or the context. Keep the profile ID and commit hashes if you want ChatGPT to reopen this exact review.
 3. Choose **New chat** for a dedicated conversation or **Current chat** for the conversation beside Perch. From the fullscreen inbox, **Current chat** uses the [app’s own conversation](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#global-entrypoint). To use a different existing chat, open **+ → Perch review** in that chat. These buttons prepare a draft. Review it and press Send in ChatGPT. A host without draft support offers **Copy prompt**.
-4. The default attachment asks ChatGPT to open the matching Perch diff. If the panel is closed, ask ChatGPT to open Perch beside the conversation or use **+ → Perch review**. With the PR open, **Ask ChatGPT → Link current chat to this PR** saves a link without sending anything.
+4. The default attachment asks ChatGPT to open the matching Perch review. If the panel is closed, ask ChatGPT to open Perch beside the conversation or use **+ → Perch review**. With the PR open, **Ask ChatGPT → Link current chat to this PR** saves a link without sending anything.
 
 Try asking the following question on a PR you are allowed to share.
 
@@ -43,14 +45,16 @@ Perch can show an agent-selected file or line range while the panel is open. **F
 
 ## Resume a conversation
 
-- In **Review chats**, search by PR or revision and choose **Resume chat** for the latest link. Expand the row with the chevron to resume any earlier conversation or remove a link, even if you no longer have access to that PR. In the diff, the clock button reopens the latest chat and **Ask ChatGPT** lists earlier reviews.
+- In **Review chats**, search by PR or revision and choose **Resume chat** for the latest link. Expand the row with the chevron to resume any earlier conversation or remove a link, even if you no longer have access to that PR. In the PR header, **Resume chat** reopens the latest chat and **Ask ChatGPT** lists earlier reviews.
 - Each conversation has one linked PR per GitHub profile. A PR can have several conversations. Looking at a different PR leaves the existing link in place. Move the link explicitly in **Ask ChatGPT** if you want to change it. Unlinking leaves the ChatGPT conversation intact.
 - A new draft has no saved conversation ID yet. Perch can save the link once ChatGPT uses the review opener in that conversation. If your client does not supply a conversation ID, use ChatGPT’s history and open the PR manually. If a conversation was deleted, remove its obsolete link from Perch.
 - When you reopen **Perch review** in a linked chat on the same account, it loads the PR from GitHub. The saved hash identifies the earlier review. Check for changes to the head before relying on previous feedback.
 
 ## Other entry points
 
-Clients with the corresponding extension support can offer Perch for GitHub.com PR links, `.diff` and `.patch` files, recently opened PRs in the **@Perch** mention picker and native preferences. The file viewer only reads the file handle shared by ChatGPT. It does not apply patches. The mention picker and context tools use revisions opened in the past seven days. Reopen a PR to refresh its revision.
+Perch registers HTTPS pull request links for the GitHub host you select in the extension, including an Enterprise domain and port. Paste a PR URL into ChatGPT and ask it to open the link in Perch. A URL alone opens the review without linking the conversation. Use **Ask ChatGPT** to link it. Switch hosts in Perch before opening a link from another GitHub instance. If ChatGPT still offers the previous host, restart ChatGPT to reload the registration. ChatGPT’s [deep-link picker](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#deep-link-entrypoint) requires a fully qualified domain name and ignores localhost and IP addresses.
+
+Supported clients can also open `.diff` and `.patch` files, offer recently opened PRs in the **@Perch** mention picker and show native preferences. The file viewer only reads the file handle shared by ChatGPT. It does not apply patches. The mention picker and context tools use revisions opened in the past seven days. Reopen a PR to refresh its revision.
 
 ## Scope and troubleshooting
 

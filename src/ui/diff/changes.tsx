@@ -1,3 +1,4 @@
+import { codeTheme, codeLineHeight } from './appearance'
 import { extension, inChatGPT, useEffectiveTheme } from '../surface'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CodeView, WorkerPoolContextProvider } from '@pierre/diffs/react'
@@ -45,7 +46,7 @@ const pool = {
 }
 const highlighter: WorkerInitializationRenderOptions = {
   useTokenTransformer: true,
-  theme: { dark: 'github-dark', light: 'github-light' },
+  theme: codeTheme,
   preferredHighlighter: 'shiki-js',
   lineDiffType: 'word-alt',
 }
@@ -55,7 +56,29 @@ type Options = NonNullable<CodeViewProps<Inlay, undefined>['options']>
 
 export function Changes() {
   const { pr, scope } = useReview()
-  const workspace = <Workspace key={key(pr) + ':' + revisionKey(pr.head, pr.base, scope)} />
+  return <Workspace key={key(pr) + ':' + revisionKey(pr.head, pr.base, scope)} />
+}
+type Navigation = ReturnType<typeof useNavigation>
+function Workspace() {
+  const { files, tab } = useReview()
+  const nav = useNavigation(files.data)
+  // Shortcuts can open repository files from Overview. Mount the viewer only
+  // at its first visible size, then keep it alive to preserve selection and scroll.
+  const [started, setStarted] = useState(tab === 'files')
+  if (!started) {
+    if (tab === 'files') {
+      setStarted(true)
+    }
+    return null
+  }
+  const workspace = (
+    <div className="nav-frame">
+      <div className="nav-stage" inert={nav.covered}>
+        {files.data?.files.length ? <Viewer list={files.data} nav={nav} /> : <NoChanges nav={nav} />}
+      </div>
+      {nav.overlay}
+    </div>
+  )
   if (inChatGPT && !extension?.worker) {
     return workspace
   }
@@ -63,19 +86,6 @@ export function Changes() {
     <WorkerPoolContextProvider poolOptions={pool} highlighterOptions={highlighter}>
       {workspace}
     </WorkerPoolContextProvider>
-  )
-}
-type Navigation = ReturnType<typeof useNavigation>
-function Workspace() {
-  const { files } = useReview()
-  const nav = useNavigation(files.data)
-  return (
-    <div className="nav-frame">
-      <div className="nav-stage" inert={nav.covered}>
-        {files.data?.files.length ? <Viewer list={files.data} nav={nav} /> : <NoChanges nav={nav} />}
-      </div>
-      {nav.overlay}
-    </div>
   )
 }
 function NoChanges({ nav }: { nav: Navigation }) {
@@ -238,7 +248,7 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
   const opts = useMemo<Options>(
     () => ({
       ...nav.tokens,
-      theme: { light: 'github-light', dark: 'github-dark' },
+      theme: codeTheme,
       themeType: theme,
       diffStyle: prefs.style,
       lineDiffType: 'word-alt',
@@ -257,7 +267,7 @@ function Viewer({ list, nav }: { list: FileList; nav: Navigation }) {
       tokenizeMaxLineLength: 5000,
       tokenizeMaxLength: 1_200_000,
       // Match our CSS overrides and let CodeView measure its own default spacing.
-      itemMetrics: { diffHeaderHeight: 40, lineHeight: 21 },
+      itemMetrics: { diffHeaderHeight: 40, lineHeight: codeLineHeight },
       layout: { paddingTop: 0, paddingBottom: 60, gap: 0 },
       ...(stored
         ? {

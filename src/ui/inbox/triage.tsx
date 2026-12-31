@@ -17,7 +17,8 @@ import { sectionTitle, actionable } from '../../shared/contracts/triage'
 import { key } from '../../shared/domain'
 import { command, editable, useApp, useCommand } from '../core'
 import { Empty, IconBtn, Loading } from '../components'
-import { useTriageWindow, revealRow } from './triageWindow'
+import { Finch } from '../brand'
+import { useTriageWindow, revealRow, headingHeight } from './triageWindow'
 import { useResults } from './useInbox'
 import type { InboxView } from './useInboxView'
 import { TriageRow } from './triageRow'
@@ -140,27 +141,30 @@ export function Triage({
   })
   const active = actionable(items, hidden)
   const showDirect = !!other || !!target
-  const direct = () => (other ? command('github') : target ? open(target) : enter())
+  const direct = showDirect ? model.enter : enter
   return (
     <>
       <header className="inbox-head triage-head">
         <div className="spaced">
-          <div className="row">
-            <h1>Inbox</h1>
-            <span className="triage-count">{active} actionable</span>
-            <IconBtn
-              label="Refresh inbox  ⌘R"
-              size={14}
-              disabled={syncing}
-              className={syncing ? 'refreshing' : ''}
-              onClick={refresh}
-              icon={RefreshCw}
-            />
+          <div className="inbox-intro">
+            <div className="row">
+              <h1>Inbox</h1>
+              <IconBtn
+                label="Refresh inbox  ⌘R"
+                size={14}
+                disabled={syncing}
+                className={syncing ? 'refreshing' : ''}
+                onClick={refresh}
+                icon={RefreshCw}
+              />
+            </div>
+            <p className="triage-count">
+              {active === 1
+                ? '1 pull request needs your attention.'
+                : active + ' pull requests need your attention.'}
+            </p>
           </div>
-          <button type="button" className="btn primary" onClick={() => command('open')}>
-            <Plus size={15} />
-            Open PR <kbd>⌘ O</kbd>
-          </button>
+          <Finch />
         </div>
         <div className="row controls">
           <div className="searchbox grow">
@@ -216,6 +220,16 @@ export function Triage({
           <button type="button" className="btn" title="Inbox settings" onClick={() => show(true)}>
             <ListFilter size={15} />
             Inbox settings
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            title="Open PR  ⌘O"
+            aria-label="Open PR"
+            onClick={() => command('open')}
+          >
+            <Plus size={17} />
+            Open PR
           </button>
         </div>
         {(error || warning) && (
@@ -273,7 +287,7 @@ export function Triage({
                 className="triage-section"
                 aria-label={sectionTitle[id]}
               >
-                <h2>
+                <h2 style={{ height: headingHeight }}>
                   <button
                     type="button"
                     className="row group-heading"

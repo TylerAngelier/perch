@@ -47,7 +47,7 @@ export function Results({ model }: { model: InboxView }) {
           <kbd>↵</kbd>
         </button>
       ) : target ? (
-        <button type="button" className="direct-open row" onClick={() => open(target)}>
+        <button type="button" className="direct-open row" onClick={model.enter}>
           <GitPullRequest size={17} />
           <strong>
             Open {target.repo} #{target.number}

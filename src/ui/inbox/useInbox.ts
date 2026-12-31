@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { key } from '../../shared/domain'
+import { key, pullPage } from '../../shared/domain'
 import type { InboxFilter, Ref } from '../../shared/domain'
 import { otherHost } from '../../shared/host'
 import { call } from '../api'
@@ -115,7 +115,7 @@ export function useInbox(visible: boolean, filter: InboxFilter) {
       if (other) {
         command('github')
       } else if (target) {
-        open(target)
+        open(target, pullPage(text))
       } else if (chosen && term === text.trim()) {
         open(chosen, destination)
       }

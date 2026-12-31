@@ -4,9 +4,16 @@ import { panelTool } from '../../shared/contracts/chatgpt'
 import type { ChatAction } from '../../shared/contracts/chatgpt'
 import { parseReply } from '../../shared/contracts/ipc'
 import type { Bridge } from '../../shared/contracts/ipc'
-import { eventSchema, parseRef, uiSchema, linkedReview, refSchema } from '../../shared/domain'
+import {
+  eventSchema,
+  parsePullLink,
+  pullPage,
+  uiSchema,
+  linkedReview,
+  refSchema,
+} from '../../shared/domain'
 import type { AgentEvent, Settings, Ref } from '../../shared/domain'
-import { publicHost } from '../../shared/host'
+import { requireHost } from '../../shared/host'
 
 export function connectPanel(app: App) {
   let identity: { host?: string; login?: string } = {}
@@ -35,12 +42,14 @@ export function connectPanel(app: App) {
     }
   }
   let settings: Settings | undefined
-  let pending: string | undefined
-  const navigate = (url: string, source: 'event' | 'initial' = 'event') => {
-    if (!identity.host || !listeners.size) {
+  // null means the opener rejected the URL. It must block both path-only
+  // fallback and automatic resumption, even when auth has not completed yet.
+  let pending: string | null | undefined
+  const navigate = (url: string | null, source: 'event' | 'initial' = 'event') => {
+    if (!identity.host || !identity.login || !listeners.size) {
       // A tool result can supply a full URL before connect finishes. Host context
       // is a fallback for initial navigation and must not replace that URL.
-      if (source !== 'initial' || !pending) {
+      if (source !== 'initial' || pending === undefined) {
         pending = url
       }
       return
@@ -49,22 +58,24 @@ export function connectPanel(app: App) {
       emit({ kind: 'command', command: 'inbox' })
       return
     }
-    // Only github.com is registered for external deep links. Desktop can pass
-    // the path alone, even when a different GitHub profile is selected.
-    const ref = parseRef(url.startsWith('/') ? 'https://' + publicHost + url : url, identity.host)
-    if (ref) {
-      emit({ kind: 'open', source: 'inbox', ref })
+    const link = url && parsePullLink(url, identity.host)
+    if (link) {
+      emit({ kind: 'open', source: 'inbox', ref: link.ref, target: pullPage(link.url) })
     } else {
       emit({ kind: 'toast', text: 'Open a pull request from your connected GitHub host.' })
+    }
+  }
+  function flushNavigation() {
+    if (pending !== undefined && identity.login && listeners.size) {
+      const url = pending
+      pending = undefined
+      navigate(url)
     }
   }
   const bridge: Bridge = {
     listen(callback) {
       listeners.add(callback)
-      if (pending) {
-        navigate(pending)
-        pending = undefined
-      }
+      flushNavigation()
       return () => listeners.delete(callback)
     },
     async call(method, arg) {
@@ -140,16 +151,24 @@ export function connectPanel(app: App) {
         current = inThread ? z.uuid().safeParse(result._meta.thread).data : undefined
         const resume = linkedReview.safeParse(result._meta.resume).data
         info.settings.current =
-          !pending && current && resume?.id === current ? refSchema.parse(resume) : null
+          pending === undefined &&
+          current &&
+          resume?.id === current &&
+          document.documentElement.dataset.chatgpt === 'thread'
+            ? refSchema.parse(resume)
+            : null
         if (inThread) {
           info.settings.tabs = info.settings.current ? [info.settings.current] : []
         }
         settings = info.settings
+        flushNavigation()
         return parseReply(method, info)
       }
       if (method === 'switchHost') {
+        pending = undefined
+        current = undefined
         settings = undefined
-        identity = { host: String(arg) }
+        identity = { host: requireHost(String(arg)) }
         window.dispatchEvent(new Event('perch-reconnect'))
       }
       const parsed = parseReply(method, value)

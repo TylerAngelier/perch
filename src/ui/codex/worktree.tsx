@@ -1,3 +1,4 @@
+import { codeTheme } from '../diff/appearance'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FileDiff } from '@pierre/diffs/react'
@@ -66,7 +67,7 @@ function LocalFile({ file }: { file: ReturnType<typeof parsePatchFiles>[number][
               diffStyle: 'unified',
               overflow: 'wrap',
               themeType: prefs.theme,
-              theme: { light: 'github-light', dark: 'github-dark' },
+              theme: codeTheme,
               disableFileHeader: true,
               diffIndicators: 'classic',
             }}

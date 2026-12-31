@@ -82,11 +82,11 @@
 .chat-row .pr-meta {
   display: block;
 }
-@container perch (max-width: 770px) {
-  .review-nav .resume-review span {
+@container perch (max-width: 480px) or (720px < width <= 860px) {
+  .pr-heading .resume-review span {
     display: none;
   }
-  .review-nav .resume-review {
+  .pr-heading .resume-review {
     padding-inline: 5px;
   }
 }
@@ -99,10 +99,5 @@
   }
   .chat-row .resume-review {
     padding-inline: 5px;
-  }
-  .review-nav .resume-review + .toggle-chat {
-    font-size: 0;
-    gap: 0;
-    padding-inline: 8px;
   }
 }

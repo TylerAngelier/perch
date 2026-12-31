@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { ElectronApplication, Page, Locator } from 'playwright-core'
 import { certificates, configure, enterprise, path } from './enterpriseFixture'
-import { ref, head } from './fixture'
+import { ref, head, openFiles } from './fixture'
 import { desktop, eventually } from './desktop'
 import { urlFor } from '../src/shared/domain'
 const root = mkdtempSync(join(tmpdir(), 'perch-ghes-'))
@@ -78,8 +78,10 @@ try {
       await w.locator('.palette input').fill(urlFor(ref, primary.host) + '/files')
       await w.locator('.palette input').press('Enter')
       await w.locator('.diff-heading').waitFor()
-      await w.locator('[data-tab=discussion]').click()
-      await w.getByText('Discuss Office').first().waitFor()
+      await w.locator('[data-tab=files].selected').waitFor()
+      await w.locator('[data-tab=overview]').click()
+      await w.locator('.overview .timeline').getByText('Discuss Office').first().waitFor()
+      assert.equal(await w.locator('[data-tab=discussion]').count(), 0)
       await w.locator('[data-tab=checks]').click()
       await w.getByText('Office build').first().waitFor()
       await w.locator('[data-tab=files]').click()
@@ -152,7 +154,7 @@ try {
       assert.equal(await other.getByText('Requested your review', { exact: true }).count(), 1)
       assert.ok(!secondary.searches.some((q) => q.includes('label:policy')))
       await other.locator('.pr-row').filter({ hasText: secondary.title }).click()
-      await other.locator('.diff-heading').waitFor()
+      await openFiles(other)
       assert.equal((await local(other)).drafts.comments.length, 0)
       assert.equal((await local(other)).workspace, null)
       assert.ok(!primary.searches.some((q) => q.includes(secondary.host)))
@@ -167,9 +169,10 @@ try {
   assert.equal(readFileSync(join(profile, 'github-host'), 'utf8').trim(), secondary.host)
   await desktop(
     async (w, _dir, app) => {
-      await w.locator('.diff-heading').waitFor()
+      await openFiles(w)
       assert.equal(await w.locator('.instance').textContent(), secondary.host)
       const back = await switchInstance(app, w, primary.host)
+      await openFiles(back)
       const card = back.locator('.draft-card.inline')
       await card.filter({ hasText: 'Office only.' }).first().waitFor()
       await back.locator('.pr-heading .primary').click()

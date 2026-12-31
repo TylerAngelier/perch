@@ -17,6 +17,8 @@ import type { useComparison } from './diff/useComparison'
 import type { Result } from './api'
 
 export type View = 'overview' | 'files' | 'discussion' | 'checks'
+// Discussion is a deep link into Overview, including for existing ChatGPT tools.
+export type OverviewTarget = { section: 'overview' | 'discussion' | 'unresolved'; thread?: string }
 export type Jump = {
   path: string
   line?: number | undefined
@@ -39,7 +41,6 @@ export type ReviewModel = Omit<ReturnType<typeof useComparison>, 'selectScope'> 
   jump: Jump | undefined
   go: (target: Jump, scope?: DiffScope) => void
   chooseThread: (thread: Conversation) => void
-  discussId: string | undefined
   ask: (ctx: Attachment) => void
   finish: () => void
   editDraft: (d: FocusEditor) => void

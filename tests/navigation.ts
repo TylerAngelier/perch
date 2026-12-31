@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { urlFor } from '../src/shared/domain'
 import { desktop, eventually } from './desktop'
 import { certificates, configure, enterprise } from './enterpriseFixture'
 import { base, head, ref } from './fixture'
@@ -39,6 +40,11 @@ try {
       }
       await w.setViewportSize({ width: 1320, height: 865 })
       await w.locator('.pr-row').first().click()
+      await w.locator('[data-tab=overview].selected').waitFor()
+      await w.keyboard.press('Meta+p')
+      await w.locator('dialog.nav-quick input').waitFor()
+      await w.keyboard.press('Escape')
+      await w.locator('[data-tab=files].selected').waitFor()
       await token('retryDelay').waitFor({ timeout: 6000 })
       const start = Date.now()
       await token('retryDelay').hover()
@@ -128,8 +134,19 @@ try {
       await button('Write comment').click()
       const draft = w.locator('.draft-editor textarea')
       await draft.fill('Keep this unsent draft while reading the implementation.')
-      const top = await review.evaluate((el) => el.scrollTop)
-      await direct('retryDelay')
+      // The import can be offscreen below a sticky header. Follow the
+      // invocation beside the draft once the virtual scroller is idle.
+      const callSite = review.locator('[data-line="9"] [data-char]').filter({ hasText: /^retryDelay$/ })
+      await eventually('clickable invocation next to draft', () =>
+        callSite.evaluate((el) => getComputedStyle(el).pointerEvents !== 'none'),
+      )
+      const top = await review.evaluate((el) => {
+        // Focusing the inline editor can queue a scroll event for a position
+        // already visible when the user clicks. Deliver it during the lookup.
+        el.addEventListener('click', () => el.dispatchEvent(new Event('scroll')), { once: true })
+        return el.scrollTop
+      })
+      await callSite.click({ modifiers: ['Meta'] })
       await opened(head)
       await back()
       assert.equal(await draft.inputValue(), 'Keep this unsent draft while reading the implementation.')
@@ -162,6 +179,25 @@ try {
       await reader.getByText(/Binary file/).waitFor()
       await reader.getByText('empty.md', { exact: true }).click()
       await reader.getByText('Empty file').waitFor()
+      const openLink = async (suffix: string) => {
+        await w.keyboard.press('Meta+o')
+        const input = w.locator('.palette input')
+        await input.fill(urlFor(ref, primary.host) + suffix)
+        await input.press('Enter')
+      }
+      await openLink('/files')
+      await reader.waitFor({ state: 'detached' })
+      await w.locator('.diff-toolbar .btn').filter({ hasText: 'Full PR' }).waitFor()
+      await w.keyboard.press('Meta+p')
+      await search.fill(definition)
+      await w.locator('dialog [role=option]').filter({ hasText: 'backoff.ts' }).waitFor()
+      await search.press('Enter')
+      await opened(head)
+      await openLink('/files')
+      await reader.waitFor({ state: 'detached' })
+      await token('retryDelay').waitFor()
+      await openLink('')
+      await w.locator('[data-tab=overview].selected').waitFor()
       assert.deepEqual(primary.errors, [])
       assert.ok(fixture.indexed.every((n) => n <= 16))
       const state = await w.evaluate((ref) => window.perch.call('local', ref), ref)

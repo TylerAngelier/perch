@@ -263,8 +263,8 @@ function makeWindow(position = bounds()) {
     minHeight: 620,
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 16, y: 16 },
-    backgroundColor: '#f8f9fc',
+    trafficLightPosition: { x: 16, y: 24 },
+    backgroundColor: '#faf9f5',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       sandbox: true,

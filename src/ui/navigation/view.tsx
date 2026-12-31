@@ -1,3 +1,4 @@
+import { codeTheme, codeLineHeight } from '../diff/appearance'
 import { useEffectiveTheme } from '../surface'
 import { useMemo } from 'react'
 import type { RefObject } from 'react'
@@ -52,12 +53,12 @@ function Document({
   const options = useMemo<Options>(
     () => ({
       ...tokens,
-      theme: { light: 'github-light', dark: 'github-dark' },
+      theme: codeTheme,
       themeType: theme,
       preferredHighlighter: 'shiki-js',
       disableFileHeader: true,
       layout: { paddingTop: 8, paddingBottom: 60, gap: 0 },
-      itemMetrics: { lineHeight: 21 },
+      itemMetrics: { lineHeight: codeLineHeight },
       overflow: prefs.wrap ? 'wrap' : 'scroll',
       tokenizeMaxLength: 1_200_000,
       tokenizeMaxLineLength: 5000,

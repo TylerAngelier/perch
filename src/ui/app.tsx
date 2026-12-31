@@ -196,7 +196,7 @@ function Desktop({ info }: { info: Result<'init'> }) {
           toast(e.text)
         }
         if (e.kind === 'open' && e.source === 'inbox') {
-          open(e.ref)
+          open(e.ref, e.target ?? 'overview')
         } else if (e.kind === 'open') {
           open(e.ref, 'codex')
           setTimeout(() => command('showCodex'), 100)

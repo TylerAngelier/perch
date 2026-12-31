@@ -14,7 +14,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { View } from '../../shared/domain'
 
 type Item = [View, string, LucideIcon]
-const conversations: Item = inChatGPT
+export const conversations: Item = inChatGPT
   ? ['conversations', 'Review chats', MessagesSquare]
   : ['conversations', 'Codex reviews', Bot]
 export const views: Array<Item> = [

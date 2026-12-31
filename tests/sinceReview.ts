@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { log } from 'node:console'
 import { desktop, eventually } from './desktop'
-import { fixture, holdWrite, head, makeFixture, metrics, nameFor } from './fixture'
+import { fixture, holdRequest, head, makeFixture, metrics, nameFor } from './fixture'
 import type { Activity, FileList, Post } from '../src/shared/domain'
 
 await desktop(
@@ -221,7 +221,7 @@ await desktop(
     await w.keyboard.press('3')
     const comment = w.locator('#post-own')
     await comment.waitFor()
-    const release = await holdWrite(app, 'publish')
+    const release = await holdRequest(app, 'publish')
     await comment.getByRole('button', { name: /Actions for/ }).click()
     await w.getByRole('menuitem', { name: 'Delete comment' }).click()
     await w.getByRole('dialog').getByRole('button', { name: 'Delete comment' }).click()

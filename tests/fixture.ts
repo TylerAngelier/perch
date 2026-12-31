@@ -26,10 +26,13 @@ type Metrics = {
 }
 type TestProcess = typeof globalThis & {
   perchMetrics?: () => Metrics
-  hold?: { method: 'viewed' | 'publish' | 'summary'; gate: PromiseWithResolvers<boolean> }
+  hold?: { method: 'viewed' | 'publish' | 'summary' | 'files'; gate: PromiseWithResolvers<boolean> }
 }
 
-export async function holdWrite(app: ElectronApplication, method: 'viewed' | 'publish' | 'summary') {
+export async function holdRequest(
+  app: ElectronApplication,
+  method: 'viewed' | 'publish' | 'summary' | 'files',
+) {
   await app.evaluate((_, method) => {
     const process: TestProcess = globalThis
     process.hold = { method, gate: Promise.withResolvers<boolean>() }
@@ -164,6 +167,7 @@ export async function fixture(
     let pairReads = 0
     const published: Array<Write> = []
     const calls: Array<string> = []
+    const text = new Map<string, string>()
     const prompts: Array<string> = []
     const session: AgentSnapshot = {
       ref: { repo: pr.repo, number: pr.number },
@@ -313,8 +317,9 @@ export async function fixture(
             case 'checks':
               return { checks: [], warnings: [] }
             case 'getText':
-              return ''
+              return text.get(JSON.stringify([p.ref.repo, p.ref.number, p.id])) ?? ''
             case 'saveText':
+              text.set(JSON.stringify([p.ref.repo, p.ref.number, p.id]), p.text)
               return
             case 'draft': {
               const id = crypto.randomUUID()
@@ -354,11 +359,18 @@ export async function fixture(
   }, state)
   const start = Date.now()
   await w.reload()
-  await w
-    .locator(data.settings.current ? '.diff-heading' : '.inbox-head')
-    .first()
-    .waitFor({ timeout: 35_000 })
+  if (data.settings.current) {
+    // These fixtures exercise diff hydration and scroll restoration after the initial Overview.
+    await openFiles(w)
+  } else {
+    await w.locator('.inbox-head').waitFor({ timeout: 35_000 })
+  }
   return Date.now() - start
+}
+export async function openFiles(w: Page) {
+  await w.locator('[data-tab=overview].selected').waitFor({ timeout: 35_000 })
+  await w.locator('[data-tab=files]').click()
+  await w.locator('.diff-heading').first().waitFor({ timeout: 35_000 })
 }
 export const metrics = (app: ElectronApplication) =>
   app.evaluate(() => {

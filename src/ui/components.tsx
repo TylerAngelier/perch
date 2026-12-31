@@ -109,7 +109,7 @@ export function Avatar({ name, size = 20 }: { name: string; size?: number }) {
   return (
     <span
       className={'avatar ' + safeColor(name)}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.52) }}
+      style={{ width: size, height: size, fontSize: Math.min(15, Math.round(size * 0.52)) }}
       title={'@' + name}
     >
       {profile.host !== publicHost || failed || !/^[a-z0-9-]{1,60}$/i.test(name) ? (

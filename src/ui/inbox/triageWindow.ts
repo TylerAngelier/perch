@@ -3,8 +3,8 @@ import type { RefObject } from 'react'
 
 // Keep headings in the DOM for sticky positioning and accessibility. Each
 // section reserves the space of its offscreen rows with a pair of spacers.
-export const rowHeight = 65
-const heading = 38
+export const rowHeight = 76
+export const headingHeight = 50
 const overscan = 10
 
 export function revealRow(element: HTMLDivElement, index: number) {
@@ -16,9 +16,9 @@ export function revealRow(element: HTMLDivElement, index: number) {
   }
   const column = element.getBoundingClientRect()
   const offset = section.getBoundingClientRect().top - column.top + element.scrollTop
-  const y = offset + heading + (index - Number(section.dataset.first)) * rowHeight
-  if (y < element.scrollTop + heading) {
-    element.scrollTop = y - heading
+  const y = offset + headingHeight + (index - Number(section.dataset.first)) * rowHeight
+  if (y < element.scrollTop + headingHeight) {
+    element.scrollTop = y - headingHeight
   } else if (y + rowHeight > element.scrollTop + element.clientHeight) {
     element.scrollTop = y + rowHeight - element.clientHeight
   }
@@ -47,7 +47,7 @@ export function useTriageWindow(list: RefObject<HTMLDivElement | null>, visible:
     }
   }, [list, visible])
   return (group: number, start: number, count: number) => {
-    const offset = heading * (group + 1) + rowHeight * start
+    const offset = headingHeight * (group + 1) + rowHeight * start
     const first = Math.max(0, Math.min(count, Math.floor((range.top - offset) / rowHeight)))
     const last = Math.min(count, Math.max(first, Math.ceil((range.bottom - offset) / rowHeight)))
     return { first, last, before: first * rowHeight, after: (count - last) * rowHeight }

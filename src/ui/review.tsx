@@ -7,22 +7,18 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
   ChevronDown,
   Copy,
   Ellipsis,
   ExternalLink,
-  FileDiff,
   FilePenLine,
   GitBranch,
   GitCommitHorizontal,
   Inbox,
   Keyboard,
   MessageCircle,
-  MessagesSquare,
   PanelRight,
   RefreshCw,
-  SquareCheckBig,
 } from 'lucide-react'
 import { useComparison } from './diff/useComparison'
 import { fullPR, key, urlFor } from '../shared/domain'
@@ -31,6 +27,7 @@ import type { Activity, Conversation, DiffScope, Draft, Pull, Ref } from '../sha
 import { call, err } from './api'
 import { cache, command, q, refresh, short, useApp, useCommand, useLocal } from './core'
 import {
+  Avatar,
   CI,
   Delta,
   Failure,
@@ -44,10 +41,9 @@ import {
   checkState,
 } from './components'
 import { ReviewData, anchorOf } from './reviewContext'
-import type { View, FocusEditor, Jump } from './reviewContext'
+import type { View, FocusEditor, Jump, OverviewTarget } from './reviewContext'
 import type { Attachment } from './surface'
 import { Changes } from './diff/changes'
-import { Discussion } from './discussions'
 import { Checks, Overview } from './overview'
 import { Finish } from './drafts/finish'
 import { DraftDialog } from './drafts/editor'
@@ -96,6 +92,13 @@ export function Review({ target, landing }: { target: Ref; landing: Landing | un
     />
   )
 }
+function reviewPage(landing?: Landing): OverviewTarget | 'files' | 'checks' {
+  if (!landing || landing === 'overview' || landing === 'discussion') {
+    return { section: landing ?? 'overview' }
+  }
+  // An explicit file, comparison, draft or agent request opens alongside the diff.
+  return landing === 'checks' ? 'checks' : 'files'
+}
 function Workspace({
   target,
   landing,
@@ -115,12 +118,11 @@ function Workspace({
   const [pinned, pin] = useState(latest)
   const newer = latest.head !== pinned.head || latest.base !== pinned.base ? latest : undefined
   const pr = newer ? pinned : latest
-  const [tab, setTab] = useState<View>(
-    landing === 'overview' || landing === 'discussion' || landing === 'checks' ? landing : 'files',
-  )
+  const [page, navigate] = useState(() => reviewPage(landing))
+  const tab = typeof page === 'string' ? page : 'overview'
+  const setTab = useCallback((view: View) => navigate(reviewPage(view)), [])
   const [jump, setJump] = useState<Jump>()
   const activeFileRef = useRef<string | undefined>(undefined)
-  const [discussion, setDiscussion] = useState<string>()
   const [chat, setChat] = useState(landing === 'codex' || active.some((a) => key(a.ref) === key(target)))
   const [attachment, attach] = useState<Attachment>()
   const [finish, showFinish] = useState(landing === 'drafts')
@@ -163,13 +165,24 @@ function Workspace({
       toast('This PR changed since the inbox synced. Choose a comparison for this revision.')
     }
   }, [initial, pr.head, toast])
+  // Reopening the same PR leaves its local drafts mounted. An explicit Files
+  // link also exits the repository reader and resets any narrower comparison.
+  const [opened, setOpened] = useState(target)
+  if (opened !== target) {
+    setOpened(target)
+    if (landing === 'files' || landing === 'checks' || landing === 'overview') {
+      navigate(reviewPage(landing))
+    }
+    if (landing === 'files') {
+      selectScope(fullPR)
+      setJump({ path: '' })
+    }
+  }
   const { scope } = comparison
   const drafts = local.drafts.comments
   const ready = drafts.filter((d) => d.kind === 'comment').length
   const threads = activity.data?.threads || []
   const unresolved = threads.filter((t) => !t.resolved).length
-  const count =
-    threads.length + (activity.data?.posts.filter((p) => p.body || p.kind === 'issue').length || 0)
   const ci = checks.data?.checks || []
   const failed = ci.filter((c) => checkState(c.status) === 'fail').length
   const waiting = ci.filter((c) => checkState(c.status) === 'wait').length
@@ -182,7 +195,9 @@ function Workspace({
         ? 'success'
         : ci.length
           ? 'skipped'
-          : pr.checks
+          : checks.isPending
+            ? 'pending'
+            : null
   const label = failed
     ? failed + ' failed'
     : waiting
@@ -203,7 +218,7 @@ function Workspace({
       setJump(undefined)
       move(undefined)
     },
-    [selectScope],
+    [selectScope, setTab],
   )
   const setCommit = (sha?: string) => setScope(sha ? { kind: 'commit', sha } : fullPR)
   const go = useCallback(
@@ -214,7 +229,7 @@ function Workspace({
       showFinish(false)
       editDraft(undefined)
     },
-    [selectScope],
+    [selectScope, setTab],
   )
   const chooseThread = useCallback(
     (t: Conversation) => {
@@ -222,8 +237,7 @@ function Workspace({
       if (anchor) {
         go({ ...anchor, thread: t.id })
       } else {
-        setTab('discussion')
-        setDiscussion(t.id)
+        navigate({ section: 'discussion', thread: t.id })
       }
     },
     [go],
@@ -279,6 +293,19 @@ function Workspace({
       document.title = 'Perch'
     }
   }, [pr.title, pr.repo, pr.number])
+  const fileCommand = useRef<'find' | 'filterFiles' | undefined>(undefined)
+  // An Enterprise file list may arrive long after the first shortcut. Wait for
+  // the viewer's command listeners and cancel if the reviewer has moved on.
+  useEffect(() => {
+    const pending = fileCommand.current
+    if (!pending || (tab === 'files' && comparison.files.isPending)) {
+      return
+    }
+    fileCommand.current = undefined
+    if (tab === 'files' && comparison.files.data?.files.length) {
+      command(pending)
+    }
+  }, [tab, comparison.files.isPending, comparison.files.data])
   useCommand((cmd) => {
     if (document.querySelector('dialog[open]')) {
       return
@@ -286,9 +313,9 @@ function Workspace({
     if (cmd === 'overview' || cmd === 'files' || cmd === 'discussion' || cmd === 'checks') {
       setTab(cmd)
     } else if (cmd === 'find' || cmd === 'filterFiles') {
-      if (tab !== 'files') {
+      if (tab !== 'files' || comparison.files.isPending) {
         setTab('files')
-        setTimeout(() => command(cmd), 110)
+        fileCommand.current = cmd
       }
     } else if (cmd === 'finish') {
       showFinish(true)
@@ -311,10 +338,9 @@ function Workspace({
     }
   })
   const nav = [
-    ['overview', 'Overview', BookOpen, null],
-    ['files', 'Files', FileDiff, pr.changedFiles],
-    ['discussion', 'Discussion', MessagesSquare, count || null],
-    ['checks', 'Checks', SquareCheckBig, ci.length || null],
+    ['overview', 'Overview', null],
+    ['files', 'Files', pr.changedFiles],
+    ['checks', 'Checks', ci.length || null],
   ] as const
   const expanded = chat && Math.min(prefs.chatWidth, width * 0.51)
   const selectedCommit = scope.kind === 'commit' ? scope.sha : pr.head
@@ -338,7 +364,6 @@ function Workspace({
         go,
         ask,
         chooseThread,
-        discussId: discussion,
         moveDraft,
         reattach,
         finish: () => showFinish(true),
@@ -357,8 +382,42 @@ function Workspace({
       )}
       <section className="review-shell">
         <div className="pr-header">
+          <div className="spaced pr-heading">
+            <h1 title={pr.title} className="grow">
+              <span className="ellipsis">{pr.title}</span> <span className="pr-number">#{pr.number}</span>
+            </h1>
+            <div className="row shrink0">
+              {extension && <extension.Resume pull={pr} />}
+              <button
+                type="button"
+                className={clsx('btn toggle-chat', chat && 'active')}
+                title={inChatGPT ? 'Ask ChatGPT' : 'Toggle Codex  C'}
+                aria-label={inChatGPT ? 'Ask ChatGPT' : agentName}
+                aria-pressed={chat}
+                onClick={() => setChat((c) => !c)}
+              >
+                {agent ? <Spinner size={14} /> : <PanelRight size={15} />}
+                <span>{inChatGPT ? 'Ask ChatGPT' : agentName}</span>
+                {agent?.state === 'waiting' && <i className="unread" />}
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => showFinish(true)}
+                title="Finish review  ⌘⇧↵"
+              >
+                Finish review{ready > 0 && <span className="count">{ready}</span>}
+                <ChevronDown size={14} />
+              </button>
+            </div>
+          </div>
           <div className="spaced pr-topline">
             <div className="row metadata min0">
+              <Status item={pr} />
+              <span className="row author-by">
+                <Avatar name={pr.author} size={24} />
+                <span className="ellipsis">{pr.author}</span>
+              </span>
               <button
                 type="button"
                 className="bare repo-btn"
@@ -366,7 +425,7 @@ function Workspace({
                 title="Open on GitHub"
               >
                 <span className="ellipsis">{pr.repo}</span>
-                <span className="muted">#{pr.number}</span>
+
                 <ArrowUpRight size={12} />
               </button>
               <button
@@ -424,51 +483,19 @@ function Workspace({
               </Menu>
             </div>
           </div>
-          <div className="spaced pr-heading">
-            <div className="row grow">
-              <Status item={pr} />
-              <h1 title={pr.title} className="ellipsis">
-                {pr.title}
-              </h1>
-              <span className="author-by sub ellipsis">by {pr.author}</span>
-            </div>
-            <div className="row shrink0">
-              <button
-                type="button"
-                className={'ci-summary ' + checkState(status)}
-                onClick={() => setTab('checks')}
-              >
-                <CI value={status} />
-                {label}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => showFinish(true)}
-                title="Finish review  ⌘⇧↵"
-              >
-                Finish review{ready > 0 && <span className="count">{ready}</span>}
-                <ChevronDown size={14} />
-              </button>
-            </div>
-          </div>
           <div className="spaced review-nav">
             <nav>
-              {nav.map(([id, title, Icon, n]) => (
+              {nav.map(([id, title, n]) => (
                 <button
                   type="button"
                   key={id}
                   className={clsx(id === tab && 'selected')}
                   data-tab={id}
-                  onClick={() => {
-                    setTab(id)
-                    setDiscussion(undefined)
-                  }}
+                  aria-current={id === tab ? 'page' : undefined}
+                  onClick={() => setTab(id)}
                 >
-                  <Icon size={15} />
                   {title}
                   {n !== null && <span className="count">{n}</span>}
-                  {id === 'files' && <Delta item={pr} />}
                 </button>
               ))}
             </nav>
@@ -479,19 +506,15 @@ function Workspace({
                   {drafts.length} local
                 </button>
               )}
-              {extension && <extension.Resume pull={pr} />}
               <button
                 type="button"
-                className={clsx('btn sm ghost toggle-chat', chat && 'active')}
-                title={inChatGPT ? 'Ask ChatGPT' : 'Toggle Codex  C'}
-                aria-label={inChatGPT ? 'Ask ChatGPT' : undefined}
-                aria-pressed={chat}
-                onClick={() => setChat((c) => !c)}
+                className={'ci-summary ' + checkState(status)}
+                onClick={() => setTab('checks')}
               >
-                {agent ? <Spinner size={14} /> : <PanelRight size={15} />}
-                {inChatGPT ? 'Ask ChatGPT' : agentName}
-                {agent?.state === 'waiting' && <i className="unread" />}
+                <CI value={status} />
+                {label}
               </button>
+              <Delta item={pr} />
             </div>
           </div>
         </div>
@@ -524,8 +547,7 @@ function Workspace({
             <div className="file-screen" hidden={tab !== 'files'}>
               <Changes />
             </div>
-            {tab === 'overview' && <Overview />}
-            {tab === 'discussion' && <Discussion />}
+            {typeof page !== 'string' && <Overview target={page} />}
             {tab === 'checks' && <Checks />}
           </div>
           {chat && !inChatGPT && (
@@ -557,7 +579,11 @@ function Workspace({
             <code>{short(selectedCommit)}</code>
           </button>
           <span className="sep" />
-          <button type="button" className="bare" onClick={() => setTab('discussion')}>
+          <button
+            type="button"
+            className="bare"
+            onClick={() => navigate({ section: unresolved ? 'unresolved' : 'discussion' })}
+          >
             <MessageCircle size={13} />
             {unresolved} unresolved
           </button>

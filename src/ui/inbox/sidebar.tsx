@@ -19,6 +19,7 @@ export function Sidebar({ model, activeCount }: { model: InboxView; activeCount:
             type="button"
             className={clsx(
               'nav-item',
+              v === 'conversations' && 'chat-nav',
               (v === view || (v === 'requested' && requestViews.has(view))) && 'selected',
             )}
             key={v}

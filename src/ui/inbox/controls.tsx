@@ -28,7 +28,7 @@ const sorts = [
   ['comments', 'Comments'],
 ] as const
 export function Controls({ model }: { model: InboxView }) {
-  const { prefs, open } = useApp()
+  const { prefs } = useApp()
   const {
     title,
     count,
@@ -105,9 +105,7 @@ export function Controls({ model }: { model: InboxView }) {
               }
               if (e.key === 'Enter') {
                 e.preventDefault()
-                if (target) {
-                  open(target)
-                } else if (term === text.trim() && !query.isFetching) {
+                if (target || (term === text.trim() && !query.isFetching)) {
                   enter()
                 }
               }

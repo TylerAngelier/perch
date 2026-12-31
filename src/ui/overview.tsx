@@ -1,5 +1,5 @@
 import { agentName } from './surface'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -24,6 +24,8 @@ import {
   X,
 } from 'lucide-react'
 import { useReview } from './reviewContext'
+import type { OverviewTarget } from './reviewContext'
+import { Discussion } from './discussions'
 import { fullDate, short, useApp, useCommand, usePublisher, when } from './core'
 import { Avatar, CI, Delta, Failure, IconBtn, Link, Loading, checkState } from './components'
 import { Markdown } from './markdown'
@@ -31,9 +33,14 @@ import { EditPull, Merge, RequestReview } from './author'
 import './overview.css'
 export { Checks } from './checks'
 
-export function Overview() {
-  const { pr, commits, refId, activity, checks, setTab, setCommit, ask, chooseThread, newer } =
-    useReview()
+export function Overview({ target }: { target: OverviewTarget }) {
+  const { pr, commits, refId, checks, setTab, setCommit, ask, newer } = useReview()
+  const page = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (target.section === 'overview') {
+      page.current?.scrollTo(0, 0)
+    }
+  }, [target])
   const { copy, browse, confirm } = useApp()
   const [edit, setEdit] = useState(false),
     [request, setRequest] = useState(false),
@@ -49,7 +56,6 @@ export function Overview() {
   const ci = checks.data?.checks || []
   const failed = ci.filter((c) => checkState(c.status) === 'fail')
   const waiting = ci.filter((c) => checkState(c.status) === 'wait')
-  const unresolved = activity.data?.threads.filter((t) => !t.resolved) || []
   const reviewers = pr.reviewers.flatMap((reviewer) => {
     const [name, state] = reviewer.split(' · ')
     return name && !pr.requested.includes(name) ? [[name, state] as const] : []
@@ -127,7 +133,7 @@ export function Overview() {
     }
   }
   return (
-    <section className="page-scroll overview">
+    <section className="page-scroll overview" ref={page}>
       <div className="overview-grid">
         <div className="overview-main">
           <article className="sheet">
@@ -160,6 +166,7 @@ export function Overview() {
               {pr.body ? <Markdown text={pr.body} /> : <p className="sub">No description provided.</p>}
             </div>
           </article>
+          <Discussion target={target} />
           <article className="sheet readiness">
             <div className="sheet-head">
               <h3 className="grow">Review status</h3>
@@ -198,30 +205,6 @@ export function Overview() {
               </div>
               <ChevronRight size={16} />
             </button>
-            <button type="button" className="sheet-row" onClick={() => setTab('discussion')}>
-              <MessageCircle size={16} />
-              <strong className="grow">
-                {unresolved.length
-                  ? unresolved.length +
-                    ' unresolved ' +
-                    (unresolved.length === 1 ? 'discussion' : 'discussions')
-                  : activity.error || activity.isPending
-                    ? 'Discussions'
-                    : 'No unresolved discussions'}
-              </strong>
-              <ChevronRight size={16} />
-            </button>
-            {unresolved.slice(0, 3).map((t) => (
-              <button type="button" className="outstanding" key={t.id} onClick={() => chooseThread(t)}>
-                <span className="ellipsis">
-                  {t.comments[0]?.author} · {t.comments[0]?.body}
-                </span>
-                <span className="mono ellipsis">
-                  {t.path.split('/').pop()}
-                  {t.line ? '#L' + t.line : ''}
-                </span>
-              </button>
-            ))}
             <div className="sheet-row">
               {dirty ? <AlertTriangle size={17} className="warn" /> : <GitMerge size={17} />}
               <div className="grow">

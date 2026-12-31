@@ -1,5 +1,5 @@
 import { agentName } from './surface'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
 import {
   AlertCircle,
@@ -26,6 +26,7 @@ import type { Conversation, Post } from '../shared/domain'
 
 import { fullDate, rangeName, short, useApp, useComposer, usePublisher, when } from './core'
 import { anchorOf, useReview } from './reviewContext'
+import type { OverviewTarget } from './reviewContext'
 import { Avatar, Empty, Failure, IconBtn, Loading, Menu, MenuItem, Spinner } from './components'
 import { Editor, Markdown } from './markdown'
 import './discussions.css'
@@ -41,13 +42,22 @@ function reviewLabel(state?: string) {
           ? 'Pending on GitHub'
           : 'Reviewed'
 }
-function Comment({ post, quote }: { post: Post; quote?: (text: string) => void }) {
+function Comment({
+  post,
+  quote,
+  inline,
+}: {
+  post: Post
+  quote?: (text: string) => void
+  inline?: boolean
+}) {
   const { refId, pr, ask } = useReview()
   const { profile, confirm, browse, copy } = useApp()
   const { write, pending } = usePublisher(refId)
   const [edit, setEdit] = useState(false)
-  const [body, setBody] = useComposer(refId, 'edit:' + post.id, post.body)
   const own = profile.login.toLowerCase() === post.author.toLowerCase()
+  const canEdit = own && post.canEdit
+  const [body, setBody] = useComposer(refId, 'edit:' + post.id, post.body, canEdit)
   function change(text: string | null) {
     if (text !== null && !text.trim()) {
       return
@@ -68,7 +78,7 @@ function Comment({ post, quote }: { post: Post; quote?: (text: string) => void }
     }
   }
   return (
-    <article className="post" id={'post-' + post.id}>
+    <article className="post" id={inline ? undefined : 'post-' + post.id}>
       <div className="row post-meta">
         <Avatar name={post.author} size={21} />
         <strong>{post.author}</strong>
@@ -116,7 +126,7 @@ function Comment({ post, quote }: { post: Post; quote?: (text: string) => void }
           >
             Ask {agentName}
           </MenuItem>
-          {own && !pending && post.canEdit && (
+          {canEdit && !pending && (
             <>
               <hr />
               <MenuItem
@@ -311,6 +321,7 @@ export function Thread({
             <Comment
               post={p}
               key={p.id}
+              inline={inline}
               quote={(s) => {
                 setValue(value + quoteBody(s))
                 setReply(true)
@@ -364,11 +375,22 @@ export function Thread({
     </div>
   )
 }
-export function Discussion() {
-  const { activity, refId, pr, discussId } = useReview()
+export function Discussion({ target }: { target: OverviewTarget }) {
+  const { activity, refId, pr } = useReview()
   const { profile } = useApp()
-  const [filter, choose] = useState('All')
+  const timeline = useRef<HTMLElement>(null)
+  const initialFilter = target.section === 'unresolved' ? 'Unresolved' : 'All'
+  const [previous, setPrevious] = useState(target)
+  const [filter, choose] = useState(initialFilter)
   const [term, search] = useState('')
+  // A jump to a specific thread must reveal it even after filtering the timeline.
+  if (previous !== target) {
+    setPrevious(target)
+    if (target.section !== 'overview') {
+      choose(initialFilter)
+      search('')
+    }
+  }
   const [value, setValue] = useComposer(refId, 'general')
   const { write, pending } = usePublisher(refId)
   const composer = useRef<HTMLDivElement>(null)
@@ -388,21 +410,16 @@ export function Discussion() {
     const threads = data.threads.map((t) => ({ date: t.comments[0]?.date || '', thread: t, post: null }))
     return [...posts, ...threads].sort((a, b) => a.date.localeCompare(b.date))
   }, [data])
-  const ready = !!data
-  useEffect(() => {
-    if (discussId && ready) {
-      document
-        .querySelector<HTMLElement>('[data-thread="' + CSS.escape(discussId) + '"]:not(.inline)')
-        ?.scrollIntoView({ block: 'center' })
+  const loading = activity.isPending
+  useLayoutEffect(() => {
+    if (target.section === 'overview' || loading) {
+      return
     }
-  }, [discussId, ready])
-  if (!data) {
-    return activity.isPending ? (
-      <Loading label="Loading discussions…" />
-    ) : (
-      <Failure error={activity.error} retry={() => activity.refetch()} />
-    )
-  }
+    const thread = target.thread
+      ? timeline.current?.querySelector<HTMLElement>('[data-thread="' + CSS.escape(target.thread) + '"]')
+      : null
+    ;(thread ?? timeline.current)?.scrollIntoView({ block: thread ? 'center' : 'start' })
+  }, [target, loading])
   const rows = entries.filter(({ post, thread: t }) => {
     if (filter === 'Unresolved' && (!t || t.resolved)) {
       return false
@@ -422,81 +439,99 @@ export function Discussion() {
     return !term || text.toLowerCase().includes(term.toLowerCase())
   })
   return (
-    <section className="page-scroll">
-      <div className="timeline">
-        <div className="spaced wrap timeline-filters">
-          <div className="segment">
-            {['All', 'Unresolved', 'Resolved', 'Outdated', 'Comments'].map((v) => (
-              <button
-                type="button"
-                key={v}
-                className={clsx(filter === v && 'selected')}
-                onClick={() => choose(v)}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-          <div className="searchbox grow">
-            <Search size={14} />
-            <input placeholder="Find comments" value={term} onChange={(e) => search(e.target.value)} />
-          </div>
-        </div>
-        {data.warnings.map((w) => (
-          <div key={w} className="notice">
-            <AlertCircle size={14} />
-            {w}
-          </div>
-        ))}
-        {activity.error && <Failure compact error={activity.error} retry={() => activity.refetch()} />}
-        {rows.length ? (
-          rows.map(({ post, thread: t }) =>
-            post ? (
-              <div className="post-card" key={post.id}>
-                <Comment
-                  post={post}
-                  quote={(s) => {
-                    setValue(value + quoteBody(s))
-                    composer.current?.querySelector('textarea')?.focus()
-                  }}
-                />
-              </div>
-            ) : (
-              <Thread data={t} key={t.id} focus={t.id === discussId} />
-            ),
-          )
+    <section className="timeline" ref={timeline} aria-label="Discussion">
+      <div className="row timeline-title">
+        <h3>Discussion</h3>
+        {data && <span className="count">{entries.length}</span>}
+      </div>
+      {!data ? (
+        loading ? (
+          <Loading label="Loading discussions…" />
         ) : (
-          <Empty
-            title={!entries.length ? 'No comments yet' : 'No matching conversations'}
-            icon={MessagesSquare}
-          />
-        )}
-        <div className="stack composer" ref={composer}>
-          <div className="row">
-            <Avatar name={profile.login} />
-            <strong>Comment as @{profile.login}</strong>
-          </div>
-          <Editor
-            value={value}
-            onChange={setValue}
-            placeholder="Leave a comment on the pull request…"
-            onSubmit={send}
-            actions={
-              <>
-                <span className="sub grow">Posts to GitHub</span>
+          <Failure error={activity.error} retry={() => activity.refetch()} />
+        )
+      ) : (
+        <>
+          <div className="spaced wrap timeline-filters">
+            <div className="segment">
+              {['All', 'Unresolved', 'Resolved', 'Outdated', 'Comments'].map((v) => (
                 <button
                   type="button"
-                  className="btn primary"
-                  disabled={pending || !value.trim()}
-                  onClick={send}
+                  key={v}
+                  className={clsx(filter === v && 'selected')}
+                  aria-pressed={filter === v}
+                  onClick={() => choose(v)}
                 >
-                  {pending ? <Spinner /> : <Send size={13} />}Post comment
+                  {v}
                 </button>
-              </>
-            }
-          />
-        </div>
-      </div>
+              ))}
+            </div>
+            <div className="searchbox grow">
+              <Search size={14} />
+              <input
+                aria-label="Find comments"
+                placeholder="Find comments"
+                value={term}
+                onChange={(e) => search(e.target.value)}
+              />
+            </div>
+          </div>
+          {data.warnings.map((w) => (
+            <div key={w} className="notice">
+              <AlertCircle size={14} />
+              {w}
+            </div>
+          ))}
+          {activity.error && <Failure compact error={activity.error} retry={() => activity.refetch()} />}
+          {rows.length ? (
+            rows.map(({ post, thread: t }) =>
+              post ? (
+                <div className="post-card" key={post.id}>
+                  <Comment
+                    post={post}
+                    quote={(s) => {
+                      setValue(value + quoteBody(s))
+                      composer.current?.querySelector('textarea')?.focus()
+                    }}
+                  />
+                </div>
+              ) : (
+                <Thread data={t} key={t.id} focus={t.id === target.thread} />
+              ),
+            )
+          ) : (
+            <Empty
+              title={!entries.length ? 'No comments yet' : 'No matching conversations'}
+              icon={MessagesSquare}
+            />
+          )}
+          <div className="stack composer" ref={composer}>
+            <div className="row">
+              <Avatar name={profile.login} />
+              <strong>Comment as @{profile.login}</strong>
+            </div>
+            <Editor
+              value={value}
+              onChange={setValue}
+              placeholder="Leave a comment on the pull request…"
+              onSubmit={send}
+              actions={
+                <>
+                  <span className="sub grow">Posts to GitHub</span>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={pending || !value.trim()}
+                    onClick={send}
+                  >
+                    {pending ? <Spinner /> : <Send size={13} />}Post comment
+                  </button>
+                </>
+              }
+            />
+          </div>
+        </>
+      )}
     </section>
   )
 }

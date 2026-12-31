@@ -1,7 +1,7 @@
 import { log } from 'node:console'
 import assert from 'node:assert/strict'
 import { desktop, eventually } from './desktop'
-import { fixture, makeFixture, metrics } from './fixture'
+import { fixture, holdRequest, makeFixture, metrics } from './fixture'
 import { queueFixture } from './workloadFixture'
 import type { Post } from '../src/shared/domain'
 
@@ -65,7 +65,7 @@ await desktop(
     await btn('Review changes').waitFor()
     log('Inbox ready in', Date.now() - t, 'ms including renderer reload')
     const active = w.locator('.triage-count')
-    assert.equal(await active.textContent(), '6 actionable')
+    assert.equal(await active.textContent(), '6 pull requests need your attention.')
     assert.equal(await w.locator('.triage-section').count(), 6)
     assert.equal(await w.locator('.triage-row').count(), 6)
     assert.match(await section('Back to me').innerText(), /3 commits · 4 files/)
@@ -73,6 +73,49 @@ await desktop(
       await document.fonts.ready
     })
     await shot('inbox-queue')
+    const allowFiles = await holdRequest(app, 'files')
+    await btn(direct.title + ' #' + direct.number).click()
+    const overview = w.locator('[data-tab=overview].selected')
+    const discussion = w.locator('.overview-main > .timeline')
+    await overview.waitFor()
+    await discussion.getByText('Please retry.').waitFor()
+    assert.equal(await w.locator('[data-tab=discussion]').count(), 0)
+    assert.equal(await w.locator('.code-view').count(), 0)
+    assert.equal((await metrics(app)).pairReads, 0)
+    const description = w.locator('.overview .description')
+    assert.ok(
+      await description.evaluate((el) => el.closest('.sheet')?.nextElementSibling?.matches('.timeline')),
+    )
+    await shot('overview-discussion')
+    await w.keyboard.press('3')
+    const scroll = () => w.locator('.overview').evaluate((el) => el.scrollTop)
+    await eventually('jump to discussion', async () => (await scroll()) > 0)
+    await overview.waitFor()
+    await w.keyboard.press('1')
+    await eventually('back to description', async () => (await scroll()) === 0)
+    const comment = discussion.locator('.composer textarea')
+    const draft = 'Would this also cover the last delivery?'
+    await comment.fill(draft)
+    await comment.blur()
+    await w.keyboard.press('f')
+    await w.getByText('Loading files and patches…').waitFor()
+    await allowFiles(true)
+    await eventually('queue the file filter until the file list arrives', () =>
+      w
+        .locator('.file-tree input')
+        .first()
+        .evaluate((el) => el === document.activeElement),
+    )
+    await w.locator('[data-tab=overview]').click()
+    await eventually(
+      'restore the unposted PR comment',
+      async () => (await comment.inputValue()) === draft,
+    )
+    await comment.fill('')
+    await w.locator('.titlebar').getByRole('button', { name: 'Codex reviews' }).click()
+    await w.locator('.inbox-head h1').filter({ hasText: 'Codex reviews' }).waitFor()
+    await w.locator('.home').click()
+    await btn('Review changes').waitFor()
     await btn('Shortcuts').click()
     const help = w.locator('.shortcut-grid')
     await help.waitFor()
@@ -81,6 +124,7 @@ await desktop(
     assert.match(await help.innerText(), /Focus search/)
     await w.keyboard.press('Escape')
     await help.waitFor({ state: 'detached' })
+    await w.locator('.triage-row .pr-main').first().focus()
     await w.keyboard.press('j')
     await w.keyboard.press('p')
     await btn('Unpin #182').waitFor()
@@ -91,7 +135,7 @@ await desktop(
     await shot('inbox-snooze')
     await btn('Checks pass').click()
     await btn('Snooze #182').waitFor({ state: 'hidden' })
-    assert.equal(await active.textContent(), '5 actionable')
+    assert.equal(await active.textContent(), '5 pull requests need your attention.')
     await section('Snoozed').locator('h2 button').click()
     await btn('End snooze for #182').click()
     await btn('Snooze #182').click()
@@ -138,7 +182,9 @@ await desktop(
     await w.locator('[data-tab=checks].selected').waitFor()
     await w.locator('.home').click()
     await btn('Read replies').click()
-    await w.locator('[data-tab=discussion].selected').waitFor()
+    await overview.waitFor()
+    await discussion.getByText('Please retry.').waitFor()
+    await eventually('open replies inline', async () => (await scroll()) > 0)
     await w.locator('.home').click()
     await btn('Platform reviews').click()
     await eventually(

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { z } from 'zod'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import {
   OpenAIUiEntrypointSchema,
   OpenAISettingsReadResultSchema,
@@ -43,7 +44,7 @@ const account = { host, login }
 const anchor = { path, line: 10, side: 'RIGHT' }
 const body = 'Should a policy cover this timeout?'
 const active = new Set<Client>()
-async function connect() {
+async function connect(configuredHost = host) {
   const client = new Client({ name: 'perch-test', version: '1.0.0' })
   active.add(client)
   await client.connect(
@@ -53,7 +54,7 @@ async function connect() {
       env: {
         HOME: root,
         GH_CONFIG_DIR: hosts,
-        GH_HOST: host,
+        GH_HOST: configuredHost,
         NODE_EXTRA_CA_CERTS: ca,
         PATH: process.env.PATH || '',
       },
@@ -72,10 +73,24 @@ async function connect() {
     assert.equal(!result.isError, ok, name + ' ' + (result.content[0]?.text.slice(0, 300) || ''))
     return result
   }
-  return { client, request }
+  const checkLinks = async (expectedHost: string) => {
+    const { tools } = await client.listTools()
+    const entry = tools.find((t) => t.name === 'perch_link')?._meta?.['openai/ui']
+    assert.deepEqual(entry, {
+      entrypoints: [{ type: 'deepLink', patterns: ['https://' + expectedHost + '/*/*/pull/*'] }],
+    })
+  }
+  return { client, request, checkLinks }
 }
 try {
-  const { client, request } = await connect()
+  const dns = await connect('https://Code.Example.test:8443/')
+  await dns.checkLinks('code.example.test:8443')
+  await dns.request('perch_link', { url: 'https://code.example.test:8443/org/repo/pull/10' })
+  await dns.request('perch_link', { url: 'https://code.example.test/org/repo/pull/10' }, thread, false)
+  const { client, request, checkLinks } = await connect()
+  await checkLinks(host)
+  const url = urlFor(ref, host)
+  const secondURL = urlFor(ref, second.host)
   const { tools } = await client.listTools()
   assert.deepEqual(
     tools
@@ -111,7 +126,7 @@ try {
     pages.set(name, meta.ui.resourceUri)
     const args =
       surface === 'deepLink'
-        ? { url: 'https://github.com/example/example/pull/1' }
+        ? { url }
         : surface === 'file'
           ? { file: { name: 'change.diff', resourceUri: 'file-handle://patch/1' } }
           : {}
@@ -120,6 +135,21 @@ try {
   }
   assert.equal(new Set(pages.values()).size, 4)
   assert.deepEqual((await request('perch_open_review')).structuredContent, { surface: 'thread' })
+  const files = url + '/files?diff=split#diff-fixture'
+  assert.deepEqual((await request('perch_open_review', { url: files })).structuredContent, {
+    surface: 'thread',
+    url: files,
+  })
+  for (const name of ['perch_link', 'perch_open_review']) {
+    for (const invalid of [
+      secondURL,
+      urlFor(ref, 'github.com'),
+      url.replace('/pull/', '/issues/'),
+      url.replace('https:', 'http:'),
+    ]) {
+      await request(name, { url: invalid }, thread, false)
+    }
+  }
   await request('perch_open_review', { host }, thread, false)
   assert.deepEqual(first.requests, [])
   assert.deepEqual(second.requests, [])
@@ -127,6 +157,8 @@ try {
   const init = await request('perch_read', { method: 'init' })
   const profileId = z.uuid().parse(parseReply('init', init._meta?.value).profile.profileId)
   const selected = { ...ref, host, head, profileId }
+  await request('perch_context', { url, section: 'overview' }, thread, false)
+  await request('perch_draft', { url, body, anchor }, thread, false)
   assert.equal(init._meta?.thread, thread)
   assert.equal(init._meta?.resume, undefined)
   assert.equal(parseReply('init', init._meta?.value).profile.host, host)
@@ -166,11 +198,20 @@ try {
   assert.equal(parseReply('pull', await read('pull', ref)).head, head)
   assert.equal(parseReply('files', await read('files', { ref, head, base })).files[0]?.path, path)
   const stale = { ...selected, profileId: randomUUID() }
+  await request('perch_open_review', { url, ...selected }, thread, false)
+  await request('perch_open_review', { url }, other)
+  assert.equal((await request('perch_read', { method: 'init' }, other))._meta?.resume, undefined)
   await request('perch_open_review', stale, thread, false)
   await request('perch_context', { ...stale, section: 'overview' }, thread, false)
   await request('perch_draft', { ...stale, base, anchor, body }, thread, false)
   const opened = await request('perch_open_review', selected)
-  assert.deepEqual(opened.structuredContent, { surface: 'thread', url: urlFor(ref, host), head })
+  assert.deepEqual(opened.structuredContent, { surface: 'thread', url, head })
+  assert.ok(opened.content[0]?.text.includes(url))
+  const overview = async (target: object) => {
+    const result = await request('perch_context', { ...target, section: 'overview' })
+    return z.object({ host: z.string(), url: z.url() }).parse(JSON.parse(result.content[0]?.text || ''))
+  }
+  assert.deepEqual(await overview(selected), { host, url })
   assert.equal((await request('perch_read', { method: 'init' }, other))._meta?.resume, undefined)
   const peer = await connect()
   const restored = await peer.request('perch_read', { method: 'init' })
@@ -196,6 +237,7 @@ try {
     contents &&
       'text' in contents &&
       typeof contents.text === 'string' &&
+      contents.text.includes(url) &&
       contents.text.includes(head) &&
       contents.text.includes(profileId),
   )
@@ -273,7 +315,31 @@ try {
   )
   assert.equal(parseReply('local', await read('local', ref)).drafts.comments.length, 1)
   log('Revalidated the CLI login without reading from an account after logout')
-  await save('switchHost', second.host)
+  let updates = 0
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+    updates++
+  })
+  await request(
+    'perch_save',
+    { method: 'switchHost', arg: 'not-signed-in.example', ...account },
+    thread,
+    false,
+  )
+  await checkLinks(host)
+  assert.equal(updates, 0)
+  await save('switchHost', 'https://' + second.host + '/')
+  await checkLinks(second.host)
+  assert.equal(updates, 1)
+  const peerInit = await peer.request('perch_read', { method: 'init' })
+  assert.equal(parseReply('init', peerInit._meta?.value).profile.host, second.host)
+  await peer.checkLinks(second.host)
+  const restarted = await connect()
+  await restarted.checkLinks(second.host)
+  for (const name of ['perch_link', 'perch_open_review']) {
+    await request(name, { url }, thread, false)
+    await peer.request(name, { url }, thread, false)
+    await request(name, { url: secondURL })
+  }
   const switched = await request('perch_read', { method: 'init' })
   assert.equal(parseReply('init', switched._meta?.value).profile.host, second.host)
   assert.equal(switched._meta?.resume, undefined)
@@ -288,7 +354,8 @@ try {
   await request('perch_read', { method: 'pull', host: second.host, login, arg: ref })
   const next = { ...selected, host: second.host, section: 'overview' }
   await request('perch_context', next, thread, false)
-  await request('perch_context', { ...next, profileId: nextId })
+  assert.deepEqual(await overview({ ...next, profileId: nextId }), { host: second.host, url: secondURL })
+  assert.deepEqual(await overview(selected), { host, url })
   assert.deepEqual(second.reviews, [])
   for (const instance of [first, second]) {
     assert.deepEqual(instance.errors, [])

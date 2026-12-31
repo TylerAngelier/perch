@@ -98,7 +98,7 @@
   display: grid;
   place-items: center;
   background: var(--tint);
-  border: 1px solid var(--blue-line);
+  border: 1px solid var(--accent-line);
   border-radius: 12px;
   width: 43px;
   height: 43px;
@@ -417,7 +417,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 9px;
-  border-top: 1px solid var(--blue-line);
+  border-top: 1px solid var(--accent-line);
 }
 .agent-finding .link {
   max-width: 100%;
@@ -439,7 +439,7 @@
   border-radius: 13px;
   border: 1px solid var(--edge);
   background: var(--bg);
-  box-shadow: 0 3px 10px #19244b08;
+  box-shadow: 0 3px 10px #14141308;
   position: relative;
 }
 .chat-input:focus-within {
@@ -509,7 +509,7 @@
   font-size: 11.5px;
   background: var(--light);
   padding: 2px 3px 2px 8px;
-  border: 1px solid var(--blue-line);
+  border: 1px solid var(--accent-line);
   border-radius: 6px;
   max-width: 100%;
   gap: 6px;
@@ -640,7 +640,7 @@
   color: var(--accent);
 }
 .approval.publish {
-  border-color: var(--blue-line);
+  border-color: var(--accent-line);
 }
 .approval pre {
   font: 11.75px/1.58 var(--mono);
@@ -681,7 +681,6 @@
   border-radius: 8px;
 }
 .local-patches {
-  --diffs-font-family: var(--mono);
   --diffs-font-size: 12px;
   --diffs-line-height: 20px;
   border: 1px solid var(--border);

@@ -20,7 +20,7 @@
   -webkit-app-region: no-drag;
 }
 .brand {
-  color: var(--accent);
+  color: var(--ink);
   stroke-width: 0;
   flex-shrink: 0;
 }
@@ -32,8 +32,8 @@
   gap: 17px;
 }
 .titlebar {
-  padding: 0 14px 0 84px;
-  height: 48px;
+  padding: 0 24px 0 88px;
+  height: 64px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -48,35 +48,55 @@
   -webkit-app-region: no-drag;
 }
 .titlebar button {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--secondary);
 }
 .titlebar .home {
-  gap: 7px;
-  padding: 0 10px 0 6px;
-  height: 32px;
-  color: var(--secondary);
-  font-weight: 600;
-  border-radius: 8px;
+  gap: 18px;
+}
+.wordmark,
+.inbox-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wordmark {
+  font: 500 32px/1 var(--display);
+  letter-spacing: -0.025em;
+  color: var(--ink);
 }
 .titlebar .home .sep {
-  background: var(--edge);
-  margin: 0 3px;
+  height: 24px;
+  margin: 0;
 }
-.titlebar .home:hover,
+.inbox-link {
+  border-radius: var(--radius);
+  padding: 0 12px;
+  height: 36px;
+  color: var(--muted);
+}
+.titlebar .chat-nav {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .titlebar .chat-nav {
+    display: inline-flex;
+    color: var(--muted);
+  }
+  .inbox-nav .chat-nav {
+    display: none;
+  }
+}
+.home:hover .inbox-link,
+.titlebar .chat-nav:hover,
 .tab:hover {
-  background: var(--pressed);
+  background: var(--hover);
 }
-.titlebar .home.selected,
+.home.selected .inbox-link,
+.titlebar .chat-nav.selected,
 .tab.selected {
-  background: var(--bg);
-  box-shadow:
-    0 0 0 1px #3040720d,
-    0 1px 2px #30407210;
-  color: var(--text);
-}
-.titlebar .home.selected svg:not(.brand) {
-  color: var(--accent);
+  background: var(--well);
+  color: var(--ink);
 }
 .tabs {
   display: flex;
@@ -93,7 +113,7 @@
   align-items: center;
   border-radius: 8px;
   padding: 0 5px 0 11px;
-  height: 32px;
+  height: 36px;
   gap: 4px;
 }
 .tab .tab-go {
@@ -104,8 +124,9 @@
 .tab-go .ellipsis {
   max-width: 132px;
 }
-.tab.selected .tab-go > svg {
-  color: var(--accent);
+.tab.selected .tab-go,
+.tab.selected .tab-go .muted {
+  color: var(--ink);
 }
 .tab .icon-btn {
   width: 20px;
@@ -124,9 +145,13 @@
 }
 .titlebar .command-btn {
   color: var(--muted);
-  font-size: 12px;
-  padding: 4px 6px 4px 9px;
-  height: 29px;
+  font-size: 13px;
+  padding: 4px 9px 4px 11px;
+  height: 34px;
+  border: 1px solid var(--border);
+  width: clamp(142px, 12vw, 184px);
+  justify-content: flex-start;
+  margin-right: 8px;
   gap: 7px;
   border-radius: 7px;
 }
@@ -135,12 +160,11 @@
   background: var(--pressed);
 }
 .command-btn kbd {
-  font-size: 10px;
-  margin-left: 5px;
-  padding: 1px 4px;
-  line-height: 1.45;
-  background: color-mix(in srgb, var(--bg), transparent 45%);
-  border-color: var(--border);
+  font-size: 12px;
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  border: none;
 }
 .loading,
 .empty,
@@ -209,7 +233,7 @@
 .notice.info {
   background: var(--light);
   color: var(--secondary);
-  border: 1px solid var(--blue-line);
+  border: 1px solid var(--accent-line);
 }
 .menu {
   position: fixed;
@@ -273,7 +297,7 @@
   border-radius: 15px;
   box-shadow:
     var(--shadow),
-    0 16px 80px #08163825;
+    0 16px 80px #14141320;
   overflow: visible;
 }
 .dialog[open] {
@@ -284,7 +308,7 @@
   background: rgb(20 29 49/0.27);
 }
 [data-theme='dark'] .dialog::backdrop {
-  background: #07091180;
+  background: #14141380;
 }
 .dialog > header {
   display: flex;

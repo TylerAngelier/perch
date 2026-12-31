@@ -17,6 +17,8 @@ await desktop(
     assert.ok(item)
     data.pr.repo = data.pr.headRepo = item.repo
     data.pr.author = item.author
+    data.pr.body +=
+      '\n\n## Verification\n\n- Review timeout limits\n- Exercise retries\n- Check delivery order'
     data.settings.current = null
     data.settings.tabs = []
     data.settings.theme = 'system'
@@ -56,10 +58,23 @@ await desktop(
       first.locator('[data-column-number="' + n + '"][data-line-type="change-addition"]').first()
     const selection = ui.locator('.selection')
     const row = button(item.title + ' #' + item.number)
+    const reviewURL = 'https://fixture.example.test/' + item.repo + '/pull/' + item.number
+    const overview = ui.locator('[data-tab=overview].selected')
     const openReview = async () => {
       // Ignore workers from earlier panels and the capability probe at startup.
       const existing = new Set(w.workers())
       await row.click()
+      await overview.waitFor()
+      await ui.locator('.overview .timeline').waitFor()
+      assert.equal(await ui.locator('[data-tab=discussion]').count(), 0)
+      assert.equal(await ui.locator('.code-view').count(), 0)
+      const overflow = await ui
+        .locator('.pr-heading, .pr-topline, .review-nav, .overview')
+        .evaluateAll((rows: Array<Element>) =>
+          rows.flatMap((el) => (el.scrollWidth > el.clientWidth + 1 ? [el.className] : [])),
+        )
+      assert.deepEqual(overflow, [])
+      await ui.locator('[data-tab=files]').click()
       await first.locator('.diff-heading[aria-busy="false"]').waitFor()
       await first.locator('[data-line="10"] [style*="--diffs-token-"]').first().waitFor()
       // Chromium can paint a main-thread fallback even when all module
@@ -82,6 +97,11 @@ await desktop(
     await shot('inbox')
     await openReview()
     await shot('review')
+    await ui.locator('.repo-btn').click()
+    await eventually('open selected host in browser', () =>
+      traffic.evaluate((t) => t.opened.length === 1),
+    )
+    assert.deepEqual(await traffic.evaluate((t) => t.opened), [reviewURL])
     const files = await ui.locator('diffs-container').count()
     const reads = (await metrics(app)).pairReads
     assert.ok(files > 0 && files < 45 && reads > 0 && reads < 45)
@@ -153,11 +173,25 @@ await desktop(
       return z.json().parse(JSON.parse(block.text))
     }
     const state = z
-      .object({ review: z.string(), total: z.number(), head: z.string(), profileId: z.uuid() })
+      .object({
+        review: z.string(),
+        total: z.number(),
+        head: z.string(),
+        profileId: z.uuid(),
+        url: z.url(),
+      })
       .parse(await invoke('perch_review_state'))
     assert.equal(state.head, data.pr.head)
     assert.ok(selected.text.includes(state.profileId))
+    assert.ok(selected.text.includes(reviewURL))
+    assert.equal(state.url, reviewURL)
     assert.equal(state.total, data.data.total)
+    await invoke('perch_show_view', { review: state.review, view: 'discussion' })
+    await overview.waitFor()
+    await ui.locator('.overview-main > .timeline').waitFor()
+    await eventually('agent jumped to the inline discussion', () =>
+      ui.locator('.overview').evaluate((el) => el.scrollTop > 0),
+    )
     const target = { review: state.review, path: nameFor(count - 1), side: 'RIGHT', line: 10 }
     await invoke('perch_show_file', target)
     await file(target.path).locator('[data-selected-line][data-line="10"]').first().waitFor()
@@ -188,7 +222,7 @@ await desktop(
     // A fresh panel in the same conversation restores this review. A different
     // conversation and the global inbox must never inherit it as their selection.
     const restored = await mount(w, { surface: 'thread', thread, links })
-    await first.locator('.diff-heading[aria-busy="false"]').waitFor()
+    await overview.waitFor()
     assert.equal(await button('Resume chat').count(), 0)
     await ui.locator('.toggle-chat').click()
     await ui.locator('.linked-chats').getByText('Current chat').waitFor()
@@ -204,10 +238,7 @@ await desktop(
     const older = { ...link, id: randomUUID(), updated: link.updated - 86_400_000 }
     const global = await mount(w, { surface: 'global', thread, links: [link, older] })
     await row.waitFor()
-    await ui
-      .locator('.inbox-nav')
-      .getByRole('button', { name: /Review chats/ })
-      .click()
+    await ui.locator('.titlebar').getByRole('button', { name: 'Review chats' }).click()
     // Exact links filter chat history, including when the PR itself is no
     // longer accessible. A shorter PR number must not match by prefix.
     const searchChats = ui.getByRole('textbox', { name: 'Search pull requests' })
@@ -218,7 +249,6 @@ await desktop(
     await resume.waitFor()
     await resume.click()
     await eventually('resume from inbox', () => global.evaluate((t) => t.actions.length === 1))
-    const reviewURL = 'https://fixture.example.test/' + item.repo + '/pull/' + item.number
     await searchChats.fill(reviewURL)
     const expand = ui.locator('.chat-row button[aria-expanded]')
     await expand.click()
@@ -340,21 +370,40 @@ await desktop(
 
     allowWorkers = true
     const initialPath = '/' + item.repo + '/pull/' + item.number
-    const publicLink = await mount(w, { surface: 'deepLink', thread, links, initialPath })
+    const wrongURL = 'https://github.com' + initialPath
+    const publicLink = await mount(w, {
+      surface: 'deepLink',
+      thread,
+      links,
+      initialPath,
+      rejectedURL: wrongURL,
+    })
     const wrongHost = ui.getByText('Open a pull request from your connected GitHub host.')
     await wrongHost.waitFor()
     await row.waitFor()
     await button('Dismiss').click()
     await wrongHost.waitFor({ state: 'hidden' })
-    await notify(w, 'openai/notifications/navigate', { url: initialPath })
+    await notify(w, 'openai/notifications/deepLink', { url: wrongURL })
     await wrongHost.waitFor()
     assert.ok(!(await publicLink.evaluate((t) => t.calls.includes('perch_read.pull'))))
+    await mount(w, { surface: 'global', initialPath })
+    await overview.waitFor()
+    const relative = await mount(w, { surface: 'deepLink', initialPath })
+    await overview.waitFor()
+    await ui.locator('.repo-btn').click()
+    await eventually('host-relative PR link', () => relative.evaluate((t) => t.opened.length === 1))
+    assert.deepEqual(await relative.evaluate((t) => t.opened), [reviewURL])
+    await notify(w, 'openai/notifications/navigate', { url: initialPath + '/checks' })
+    await ui.locator('[data-tab=checks].selected').waitFor()
+    await notify(w, 'openai/notifications/deepLink', { url: reviewURL })
+    await overview.waitFor()
+    assert.deepEqual(await relative.evaluate((t) => t.actions), [])
     // A complete URL from the opener takes priority over its initial path.
     const deep = await mount(w, {
       surface: 'deepLink',
       thread: randomUUID(),
       initialPath,
-      url: reviewURL,
+      url: reviewURL + '/files',
     })
     await ui.locator('.diff-heading[aria-busy="false"]').first().waitFor()
     assert.ok(await deep.evaluate((t) => t.calls.includes('perch_read.pull')))

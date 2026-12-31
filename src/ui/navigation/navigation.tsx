@@ -27,6 +27,7 @@ export function useNavigation(list: FileList | undefined) {
   const entering = useRef<number>(0)
   const leaving = useRef<number>(0)
   const pinned = useRef(false)
+  const clicked = useRef<{ element: HTMLElement; rect: DOMRect } | undefined>(undefined)
   const viewer = useRef<ReaderHandle>(null)
   const lastJump = useRef(jump)
   const clear = useCallback(() => {
@@ -36,6 +37,7 @@ export function useNavigation(list: FileList | undefined) {
   const close = useCallback(() => {
     clear()
     pinned.current = false
+    clicked.current = undefined
     inspect(undefined)
   }, [clear])
   const hold = useCallback(() => clear(), [clear])
@@ -53,10 +55,12 @@ export function useNavigation(list: FileList | undefined) {
         }
         clear()
         const open = () => {
-          if (!element.isConnected || !element.getClientRects().length) {
+          const rect = element.getClientRects()[0]
+          if (!element.isConnected || !rect) {
             return
           }
           pinned.current = spot.direct
+          clicked.current = spot.direct ? { element, rect } : undefined
           inspect({ spot, stamp: ++stamp.current })
         }
         if (spot.direct) {
@@ -103,8 +107,17 @@ export function useNavigation(list: FileList | undefined) {
       if (isElement(target) && target.closest('.nav-card')) {
         return
       }
-      if (event.type === 'scroll' && (!isElement(target) || !target.closest('.code-view'))) {
-        return
+      if (event.type === 'scroll') {
+        if (!isElement(target) || !target.closest('.code-view')) {
+          return
+        }
+        // Focus can queue a scroll notification before a Command-click and
+        // deliver it during lookup. Dismiss only if the clicked token moved.
+        const origin = clicked.current
+        const rect = origin?.element.getClientRects()[0]
+        if (origin && rect && rect.x === origin.rect.x && rect.y === origin.rect.y) {
+          return
+        }
       }
       close()
     }
@@ -118,7 +131,7 @@ export function useNavigation(list: FileList | undefined) {
     }
   }, [close])
   useEffect(() => {
-    if (!active || !jump?.path || lastJump.current === jump) {
+    if (!active || !jump || lastJump.current === jump) {
       return
     }
     const task = requestAnimationFrame(() => {

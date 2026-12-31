@@ -67,7 +67,12 @@ export const eventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('local'), ref: refSchema }),
   z.object({ kind: z.literal('toast'), text: z.string() }),
   z.object({ kind: z.literal('command'), command: z.string() }),
-  z.object({ kind: z.literal('open'), ref: refSchema, source: z.literal('inbox').optional() }),
+  z.object({
+    kind: z.literal('open'),
+    ref: refSchema,
+    source: z.literal('inbox').optional(),
+    target: z.enum(['files', 'checks']).optional(),
+  }),
   z.object({ kind: z.literal('workload') }),
   z.object({ kind: z.literal('github'), ref: refSchema }),
 ])
