@@ -1,6 +1,6 @@
-import { AlarmClock, AlarmClockOff, History, Pin } from 'lucide-react'
+import { ArrowRight, AlarmClock, AlarmClockOff, History, Pin } from 'lucide-react'
 import { clsx } from 'clsx'
-import { Avatar, CI, Delta, IconBtn, PRIcon } from '../components'
+import { Avatar, CI, Delta, IconBtn } from '../components'
 import { fullDate, when } from '../core'
 import type { WorkItem } from '../../shared/contracts/triage'
 import { key } from '../../shared/domain'
@@ -58,7 +58,7 @@ export function TriageRow({
         onClick={open}
       >
         <div className="pr-status-icon">
-          <PRIcon item={item} size={17} />
+          <Avatar name={item.author} size={36} />
         </div>
         <div className="grow">
           <div className="row title-row">
@@ -72,10 +72,7 @@ export function TriageRow({
               {item.repo} <span>#{item.number}</span>
             </span>
             <span>·</span>
-            <span className="row triage-author">
-              <Avatar name={item.author} size={15} />
-              {item.author}
-            </span>
+            <span className="row triage-author">{item.author}</span>
             <span className="author-separator">·</span>
             <span className="ellipsis triage-reason" title={reason}>
               {reason}
@@ -108,6 +105,7 @@ export function TriageRow({
         >
           {action === 'changes' && <History size={13} />}
           {action === 'discussion' && section === 'back' ? 'Read replies' : actions[action]}
+          {action !== 'changes' && <ArrowRight size={14} />}
         </button>
       </div>
       <div className="row triage-tools">

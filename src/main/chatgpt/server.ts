@@ -8,12 +8,16 @@ import { registerNative } from './native'
 import { z } from 'zod'
 import { codexUrl } from '../ipc/links'
 import { ensurePath, message, redact, run, cleanEnv } from '../system'
+import { initialHost } from '../github/hosts'
 import { chatAction, panelTools } from '../../shared/contracts/chatgpt'
 import type { PanelTool } from '../../shared/contracts/chatgpt'
+import { endpoints } from '../../shared/host'
+import { parseReply } from '../../shared/contracts/ipc'
 import {
   filePath,
   key,
   lineSchema,
+  parsePullLink,
   refSchema,
   shaSchema,
   textBody,
@@ -37,6 +41,7 @@ const mimeType = 'text/html;profile=mcp-app'
 const panel = { ui: { visibility: ['app'] } }
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
 const identity = { host: z.string().min(1).max(260), login: z.string().min(1).max(150) }
+const link = z.strictObject({ url: z.url() })
 const selected = {
   ...refSchema.shape,
   host: identity.host,
@@ -70,7 +75,16 @@ const titles: Record<PanelTool, string> = {
   perch_viewed: 'Update viewed files on GitHub',
   perch_publish: 'Submit the selected action to GitHub',
 }
-function registerPanels(server: McpServer, session: Session) {
+async function reviewLink(session: Session, args: unknown) {
+  const { url } = link.parse(args)
+  const target = parsePullLink(url, await initialHost(session.root))
+  if (!target) {
+    throw new Error('Open a pull request from your connected GitHub host.')
+  }
+  return target.url
+}
+function registerPanels(server: McpServer, session: Session, host: string | undefined) {
+  let updateLinks: ((host: string) => void) | undefined
   for (const [surface, name, title] of [
     ['global', 'perch_inbox', 'Perch'],
     ['thread', 'perch_panel', 'Perch review'],
@@ -93,21 +107,42 @@ function registerPanels(server: McpServer, session: Session) {
         },
       ],
     }))
-    const entry =
-      surface === 'deepLink'
-        ? { type: surface, patterns: ['https://github.com/*/*/pull/*'] }
-        : { type: surface }
-    server.registerTool(
+    const metadata = (selectedHost?: string) => {
+      const entrypoints =
+        surface !== 'deepLink'
+          ? [{ type: surface }]
+          : selectedHost
+            ? [{ type: surface, patterns: [endpoints(selectedHost).web + '/*/*/pull/*'] }]
+            : []
+      return { ui: { ...panel.ui, resourceUri: uri }, 'openai/ui': { entrypoints } }
+    }
+    const tool = server.registerTool(
       name,
       {
         title,
         icons,
-        inputSchema: surface === 'deepLink' ? z.strictObject({ url: z.url() }) : z.strictObject({}),
+        inputSchema: surface === 'deepLink' ? link : z.strictObject({}),
         annotations: { ...readOnly, openWorldHint: false },
-        _meta: { ui: { ...panel.ui, resourceUri: uri }, 'openai/ui': { entrypoints: [entry] } },
+        _meta: metadata(host),
       },
-      async (args) => ({ content: [], structuredContent: { surface, ...args } }),
+      async (args) => {
+        try {
+          const target = surface === 'deepLink' ? { url: await reviewLink(session, args) } : {}
+          return { content: [], structuredContent: { surface, ...target } }
+        } catch (error) {
+          return failure(error)
+        }
+      },
     )
+    if (surface === 'deepLink') {
+      let registered = host
+      updateLinks = (name) => {
+        if (registered !== name) {
+          tool.update({ _meta: metadata(name) })
+          registered = name
+        }
+      }
+    }
   }
   const resourceUri = 'ui://perch/patch-v' + version
   const title = 'Perch patch viewer'
@@ -159,10 +194,14 @@ function registerPanels(server: McpServer, session: Session) {
       },
       async ({ method, arg, ...auth }, ctx) => {
         try {
-          return {
-            content: [],
-            _meta: await session.track(session.run(method, arg, auth, conversation(ctx))),
+          const result = await session.track(session.run(method, arg, auth, conversation(ctx)))
+          if (method === 'switchHost') {
+            updateLinks?.(await initialHost(session.root))
+          } else if (method === 'init' && !auth.host) {
+            // Another running panel may have selected a different default.
+            updateLinks?.(parseReply('init', result.value).profile.host)
           }
+          return { content: [], _meta: result }
         } catch (error) {
           return failure(error)
         }
@@ -246,9 +285,9 @@ function registerReview(server: McpServer, session: Session) {
       title: 'Open the Perch review beside this chat',
       icons,
       description:
-        'Open Perch beside this conversation. To start a review, pass the GitHub host, owner/repo, PR number, head SHA and profileId in the Perch attachment. Leave all fields empty to reopen this chat’s linked review or show the inbox. No GitHub write or checkout.',
+        'Open Perch beside this conversation. Pass only url for a GitHub PR link on the configured host to navigate without linking. To link a review, pass the host, owner/repo, PR number, head SHA and profileId in the Perch attachment instead. Leave all fields empty to reopen this chat’s linked review or show the inbox. No GitHub write or checkout.',
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      inputSchema: z.strictObject(selected).partial(),
+      inputSchema: z.strictObject({ ...selected, ...link.shape }).partial(),
       _meta: { ui: { resourceUri: 'ui://perch/thread-v' + version } },
     },
     async (args, ctx) => {
@@ -259,6 +298,13 @@ function registerReview(server: McpServer, session: Session) {
             structuredContent: { surface: 'thread' },
           }
         }
+        if (args.url !== undefined) {
+          const url = await reviewLink(session, args)
+          return {
+            content: [text('Opening the pull request in Perch. No chat link was changed.')],
+            structuredContent: { surface: 'thread', url },
+          }
+        }
         const { host, head, profileId, ...ref } = z.strictObject(selected).parse(args)
         const { s } = await session.selected(host, ref, head, { profileId })
         const id = conversation(ctx)
@@ -266,11 +312,10 @@ function registerReview(server: McpServer, session: Session) {
         const linkStatus = linked
           ? ''
           : ' To save this review here, link the current chat in Ask ChatGPT.'
+        const url = urlFor(ref, host)
         return {
-          content: [
-            text('Opened ' + key(ref) + ' in Perch. Use perch_context for review data.' + linkStatus),
-          ],
-          structuredContent: { surface: 'thread', url: urlFor(ref, host), head },
+          content: [text('Opened ' + url + ' in Perch. Use perch_context for review data.' + linkStatus)],
+          structuredContent: { surface: 'thread', url, head },
         }
       } catch (error) {
         return failure(error)
@@ -333,13 +378,14 @@ function registerReview(server: McpServer, session: Session) {
   )
 }
 ensurePath()
-serveStdio(() => {
+serveStdio(async () => {
   const server = new McpServer({ name: 'perch', title: 'Perch', version, icons })
   const session = new Session(version)
   server.server.onclose = () => {
     void session.close()
   }
-  registerPanels(server, session)
+  // Keep the host picker available even with an invalid saved hostname.
+  registerPanels(server, session, await initialHost(session.root).catch(() => undefined))
   registerReview(server, session)
   registerNative(server, session)
   return server

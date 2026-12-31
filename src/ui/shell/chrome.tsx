@@ -14,6 +14,7 @@ import { clsx } from 'clsx'
 import { command, useApp } from '../core'
 import type { ToastNotice } from '../core'
 import { Brand } from '../brand'
+import { conversations } from '../inbox/views'
 import { Avatar, IconBtn, Spinner } from '../components'
 import { key } from '../../shared/domain'
 
@@ -47,6 +48,8 @@ export function Notices({ notices, hide }: { notices: Array<ToastNotice>; hide: 
 export function Top() {
   const { prefs, open, inbox, close, profile, active, recent } = useApp()
   const selected = prefs.current && key(prefs.current)
+  const [, historyName, HistoryIcon] = conversations
+  const history = !selected && prefs.lastView === 'conversations'
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     list.current?.querySelector('.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -55,15 +58,30 @@ export function Top() {
     <div className="titlebar">
       <button
         type="button"
-        className={clsx('home', !selected && 'selected')}
-        onClick={inbox}
+        className={clsx('home', !selected && !history && 'selected')}
+        onClick={() => (prefs.lastView === 'conversations' ? command('inboxView', 'inbox') : inbox())}
         title="Inbox  ⌘1"
+        aria-label="Perch Inbox"
+        aria-current={!selected && !history ? 'page' : undefined}
       >
-        <Brand size={21} />
-        Perch
+        <span className="wordmark">
+          <Brand size={31} />
+          Perch
+        </span>
         <span className="sep" />
-        <InboxIcon size={15} />
-        Inbox
+        <span className="inbox-link">
+          <InboxIcon size={17} />
+          Inbox
+        </span>
+      </button>
+      <button
+        type="button"
+        className={clsx('inbox-link chat-nav', history && 'selected')}
+        aria-current={history ? 'page' : undefined}
+        onClick={() => command('inboxView', 'conversations')}
+      >
+        <HistoryIcon size={17} />
+        {historyName}
       </button>
       <div
         className="tabs"
@@ -91,6 +109,7 @@ export function Top() {
               <button
                 type="button"
                 className="tab-go"
+                aria-current={id === selected ? 'page' : undefined}
                 title={r.repo + ' #' + r.number + (row ? '\n' + row.title : '')}
                 onClick={() => open(r)}
               >
@@ -119,7 +138,7 @@ export function Top() {
         title="Commands and search"
         onClick={() => command('commands')}
       >
-        <Search size={14} /> Jump to… <kbd>⌘ K</kbd>
+        <Search size={16} /> Jump to… <kbd>⌘ K</kbd>
       </button>
       <IconBtn label="Settings  ⌘," icon={SettingsIcon} onClick={() => command('settings')} />
       {profile.host !== publicHost && (
@@ -138,7 +157,7 @@ export function Top() {
         title={'@' + profile.login + ' · ' + profile.host}
         onClick={() => command('github')}
       >
-        <Avatar name={profile.login} size={23} />
+        <Avatar name={profile.login} size={31} />
       </button>
     </div>
   )

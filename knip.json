@@ -15,6 +15,7 @@
   "ignoreDependencies": [
     "@fontsource-variable/inter",
     "@fontsource-variable/jetbrains-mono",
+    "@fontsource/cormorant-garamond",
     "tailwind-merge"
   ]
 }

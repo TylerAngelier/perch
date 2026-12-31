@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { defaults, parseRef, refSchema, lineSchema, filePath } from '../src/shared/domain'
+import { defaults, parseRef, pullPage, refSchema, lineSchema, filePath } from '../src/shared/domain'
 import type { AgentSnapshot, InboxFilter, ThreadLink } from '../src/shared/domain'
 import { inboxQuery, outstandingFrom } from '../src/main/github/inbox'
 import { boundedBody } from '../src/main/github/http'
@@ -35,6 +35,10 @@ await test('GitHub links, shortened references, untrusted paths and line numbers
   ]) {
     assert.equal(parseRef(raw), null)
   }
+  assert.equal(pullPage('https://github.com/Acme/Perch/pull/37/files#diff-ab'), 'files')
+  assert.equal(pullPage('Acme/Perch/pull/37/checks?check_run_id=10'), 'checks')
+  assert.equal(pullPage('Acme/Perch/pull/37?next=/pull/37/files'), undefined)
+  assert.equal(pullPage('Acme/Perch/pull/37#discussion_r123'), undefined)
   assert.equal(refSchema.safeParse({ repo: 'abc/..', number: 9 }).success, false)
   for (const raw of ['../outside', 'foo/../bar', '/root', './x', 'a\0b']) {
     assert.equal(filePath.safeParse(raw).success, false)

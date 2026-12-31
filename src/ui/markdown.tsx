@@ -4,6 +4,7 @@ import MarkdownView from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Bold, Code, Copy, FileCode2, ImageIcon, Italic, Link as Chain } from 'lucide-react'
 import { clsx } from 'clsx'
+import { parsePullLink } from '../shared/domain'
 import { useApp } from './core'
 import { ReviewData, snippet } from './reviewContext'
 import { IconBtn, Link } from './components'
@@ -82,8 +83,9 @@ export const Markdown = memo(function Markdown({
     if (!pr) {
       return ''
     }
-    if (raw.startsWith('/') && !raw.startsWith('//') && !agent) {
-      return web + raw
+    if (raw.startsWith('/') && !raw.startsWith('//')) {
+      // Other absolute paths from an agent can refer to files on this Mac.
+      return agent ? parsePullLink(raw, profile.host)?.url || '' : web + raw
     }
     if (raw.startsWith('#')) {
       return web + '/' + pr.repo + '/pull/' + pr.number + raw

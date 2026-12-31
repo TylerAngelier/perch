@@ -104,7 +104,8 @@ const shortcuts = [
   [
     'Review',
     [
-      ['1 · 2 · 3 · 4', 'Overview, files, discussion, checks'],
+      ['1 · 2 · 4', 'Overview, files, checks'],
+      ['3', 'Jump to discussion in Overview'],
       ['C', inChatGPT ? 'Ask ChatGPT' : 'Toggle Codex'],
       ['⌘ ⇧ ↵', 'Finish review'],
       ['⌘ ↵', 'Save or send in editor'],

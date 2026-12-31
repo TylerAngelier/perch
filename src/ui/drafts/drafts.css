@@ -5,7 +5,7 @@
   flex-wrap: wrap;
   padding: 8px 10px;
   background: var(--bg);
-  border: 1px solid var(--blue-line);
+  border: 1px solid var(--accent-line);
   box-shadow: var(--raised);
   border-radius: 9px;
 }
@@ -21,7 +21,7 @@
 }
 .draft-card {
   padding: 10px 14px 14px;
-  border: 1px solid var(--blue-line);
+  border: 1px solid var(--accent-line);
   border-radius: 10px;
   background: var(--light);
   font-size: 12px;
@@ -52,6 +52,9 @@
 }
 .draft-editor {
   gap: 7px;
+}
+.inlay .draft-editor > .row > .sub {
+  color: var(--code-muted);
 }
 .draft-editor .segment {
   flex-shrink: 0;

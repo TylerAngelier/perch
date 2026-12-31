@@ -2,7 +2,7 @@ import { log } from 'node:console'
 import assert from 'node:assert/strict'
 import type { Page, Locator } from 'playwright-core'
 import { desktop, bounds, eventually } from './desktop'
-import { fixture, holdWrite, metrics, nameFor } from './fixture'
+import { fixture, holdRequest, metrics, nameFor, openFiles } from './fixture'
 const count = 750
 const btn = (w: Page | Locator, name: string) => w.getByRole('button', { name, exact: true })
 await desktop(
@@ -150,7 +150,7 @@ await desktop(
     // top and become the saved selection without another explicit jump.
     const first = 374
     await jump(nameFor(first))
-    const reject = await holdWrite(app, 'viewed')
+    const reject = await holdRequest(app, 'viewed')
     await w.keyboard.press('v')
     await w.locator('.tree-line.selected [data-file="' + nameFor(first + 1) + '"]').waitFor()
     await w.getByText('1 / 755 viewed').first().waitFor()
@@ -180,6 +180,7 @@ await desktop(
     const before = await measure(center, 'Scrolled inside file', 97)
     assert.ok(Math.abs(start - before - 97) < 3)
     await w.reload()
+    await openFiles(w)
     const after = await measure(center, 'Reloaded', 97, before)
     await w.locator('.code-view').evaluate(
       (el) =>
@@ -190,6 +191,7 @@ await desktop(
     )
     await w.locator('.home').click()
     await w.locator('.tab-go').first().click()
+    await openFiles(w)
     const reopened = await measure(center, 'Reopened', 133, before - 36)
     assert.ok(before >= 40 && before < 240)
     assert.ok(Math.abs(before - after) < 3)
@@ -214,7 +216,7 @@ await desktop(
     log('Simulated reviewer verdicts gated behind explicit final click.')
     const finish = w.locator('.finish')
     await w.locator('.pr-heading .primary').click()
-    const failSummary = await holdWrite(app, 'summary')
+    const failSummary = await holdRequest(app, 'summary')
     const text = 'Keep this edit open so I can recover it.'
     await finish.locator('textarea').fill(text)
     await finish.getByText('Saving…').waitFor()

@@ -23,6 +23,7 @@ type Panel = {
   thread?: string
   url?: string
   initialPath?: string
+  rejectedURL?: string
   links?: Array<LinkedReview>
   patch?: string
   legacy?: boolean
@@ -31,6 +32,7 @@ const file = { name: 'Fix.patch', resourceUri: 'file-handle://patch/123' }
 type Request = { jsonrpc: string; id?: string | number } & (
   | { method: 'ui/initialize'; params: { protocolVersion: string } }
   | { method: 'ui/notifications/initialized' | 'ui/update-model-context'; params?: unknown }
+  | { method: 'ui/open-link'; params: { url: string } }
   | { method: 'ui/message'; params: OpenAIMessageParams }
   | {
       method: 'resources/read' | 'resources/subscribe' | 'resources/unsubscribe'
@@ -57,6 +59,7 @@ export async function mount(w: Page, panel: Panel) {
       }
       const messages: Array<OpenAIMessageParams> = []
       const calls: Array<string> = []
+      const opened: Array<string> = []
       const errors: Array<string> = []
       const actions: Array<ChatAction> = []
       const { surface, thread, links = [], url } = panel
@@ -88,11 +91,33 @@ export async function mount(w: Page, panel: Panel) {
               displayMode: 'fullscreen',
               theme: 'light',
               platform: 'desktop',
+              ...(panel.rejectedURL || (surface === 'deepLink' && !url)
+                ? { toolInfo: { tool: { name: 'perch_link', inputSchema: { type: 'object' as const } } } }
+                : null),
               ...(panel.initialPath ? { 'openai/deepLink': { url: panel.initialPath } } : null),
               safeAreaInsets: { top: 10, right: 0, bottom: 14, left: 0 },
             },
           } satisfies McpUiInitializeResult)
         } else if (method === 'ui/notifications/initialized') {
+          if (panel.rejectedURL) {
+            frame.contentWindow?.postMessage(
+              {
+                jsonrpc: '2.0',
+                method: 'ui/notifications/tool-input',
+                params: { arguments: { url: panel.rejectedURL } },
+              },
+              '*',
+            )
+            frame.contentWindow?.postMessage(
+              {
+                jsonrpc: '2.0',
+                method: 'ui/notifications/tool-result',
+                params: { isError: true, content: [{ type: 'text', text: 'Rejected opener' }] },
+              },
+              '*',
+            )
+            return
+          }
           frame.contentWindow?.postMessage(
             {
               jsonrpc: '2.0',
@@ -188,6 +213,9 @@ export async function mount(w: Page, panel: Panel) {
               rpc.reply({ content: [], _meta: { value, events, ...link } })
             })
             .catch((error: unknown) => rpc.fail(String(error)))
+        } else if (method === 'ui/open-link') {
+          opened.push(params.url)
+          rpc.reply({})
         } else if (method === 'ui/message') {
           messages.push(params)
           rpc.reply({})
@@ -196,7 +224,7 @@ export async function mount(w: Page, panel: Panel) {
         }
       })
       frame.srcdoc = html.replace('data-chatgpt>', 'data-chatgpt="' + surface + '">')
-      return { messages, calls, errors, links, actions, panel }
+      return { messages, calls, opened, errors, links, actions, panel }
     },
     { html, panel, panelTools, file },
   )

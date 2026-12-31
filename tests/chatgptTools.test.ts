@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { z } from 'zod'
 import { registerReviewTools } from '../src/ui/chatgpt/tools'
+import { urlFor } from '../src/shared/domain'
 import { base, head, makeFixture, nameFor, ref } from './fixture'
 
 type Context = NonNullable<Parameters<typeof registerReviewTools>[1]>
@@ -14,6 +15,8 @@ const body = 'Can we handle timeouts?'
 const commit = 'a'.repeat(40)
 const state = z.object({
   review: z.string(),
+  host: z.string(),
+  url: z.url(),
   files: z.array(z.object({ path: z.string() })),
   selected: z.string().optional(),
   nextOffset: z.number().optional(),
@@ -100,6 +103,19 @@ await test('mounted tools expose only a bounded page of PR metadata and expire o
   await assert.rejects(tool.execute({}), /closed/)
 })
 
+await test('agent links follow the connected host and previous review tokens stop working', async () => {
+  const { inspect, panel, run, dispose } = mount()
+  const first = await inspect()
+  assert.equal(first.url, urlFor(ref, 'github.com'))
+  panel.profile.host = 'github.corp.example:8443'
+  const second = await inspect()
+  assert.equal(second.host, panel.profile.host)
+  assert.equal(second.url, urlFor(ref, second.host))
+  await assert.rejects(run('perch_show_view', { review: first.review, view: 'files' }), /changed/)
+  assert.notEqual(second.review, first.review)
+  dispose()
+})
+
 await test('navigation validates exact hunk coordinates, active comparison, identity and edits', async () => {
   const { run, inspect, panel, jumps } = mount()
   const { review } = await inspect()
@@ -123,6 +139,9 @@ await test('navigation validates exact hunk coordinates, active comparison, iden
   await assert.rejects(show({}), /loading/)
   panel.status = 'success'
   for (const mutate of [
+    () => {
+      panel.profile.profileId = crypto.randomUUID()
+    },
     () => {
       panel.profile.login = 'other'
     },

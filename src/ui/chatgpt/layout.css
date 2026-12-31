@@ -21,7 +21,7 @@ html[data-chatgpt] {
   }
   .titlebar {
     padding-inline: 10px;
-    height: 44px;
+    height: 56px;
   }
   .titlebar .drag {
     min-width: 0;
@@ -50,12 +50,7 @@ html[data-chatgpt] {
     left: calc(var(--perch-safe-left, 0px) + var(--perch-width) / 2);
     max-width: min(580px, var(--perch-width) - 24px);
   }
-  .metadata .repo-btn {
-    min-width: 0;
-    flex-shrink: 1;
-  }
-  .pr-top-actions,
-  .metadata .repo-btn .muted {
+  .pr-top-actions {
     flex: none;
   }
   .dialog > header .sub {
@@ -71,7 +66,20 @@ html[data-chatgpt] {
     overflow-wrap: anywhere;
   }
 
+  @container perch (max-width: 1099px) {
+    .titlebar .chat-nav {
+      display: none;
+    }
+    .inbox-nav .chat-nav {
+      display: flex;
+    }
+  }
   @container perch (max-width: 860px) {
+    .pr-heading .btn {
+      min-height: 34px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
     .inbox-body {
       flex-direction: column;
     }
@@ -158,7 +166,7 @@ html[data-chatgpt] {
       gap: 4px;
       padding-inline: 6px;
     }
-    .review-nav > .row > .btn:not(.toggle-chat, .resume-review) {
+    .review-nav > .row > .btn {
       /* Drafts are also available from the footer and Finish review. */
       display: none;
     }
@@ -166,10 +174,16 @@ html[data-chatgpt] {
 
   @container perch (max-width: 720px) {
     .titlebar .command-btn {
+      width: 32px;
+      margin: 0;
+      justify-content: center;
+      border: none;
       padding-inline: 7px;
       font-size: 0;
       gap: 0;
     }
+    .home .sep,
+    .home .inbox-link,
     .command-btn kbd,
     .inbox-head kbd,
     .triage-stats,
@@ -180,15 +194,19 @@ html[data-chatgpt] {
       max-width: 52%;
     }
     .pr-heading {
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 9px;
     }
     .pr-heading h1 {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      line-height: 1.3;
+      flex-basis: 100%;
+      font-size: 30px;
+      gap: 8px;
+    }
+    .pr-heading > .row {
+      width: 100%;
+    }
+    .pr-heading .primary {
+      margin-left: auto;
     }
     .review-nav {
       height: 38px;
@@ -214,7 +232,6 @@ html[data-chatgpt] {
     .shortcut-grid {
       grid-template-columns: 1fr;
     }
-    .timeline,
     .checks-list,
     .overview-grid,
     .preference-content {
@@ -234,13 +251,18 @@ html[data-chatgpt] {
     .titlebar {
       padding-inline: 6px;
       gap: 2px;
+      height: 46px;
     }
-    .titlebar:has(.tab) .home {
+    .wordmark {
+      font-size: 27px;
+    }
+    .titlebar:has(.tab) .wordmark {
       font-size: 0;
       gap: 0;
-      padding-inline: 6px;
     }
-    .titlebar:has(.tab) .home :is(.sep, svg:not(.brand)),
+    .titlebar .instance {
+      display: none;
+    }
     .pr-info .time,
     .review-nav .count,
     .ci-summary {
@@ -248,6 +270,25 @@ html[data-chatgpt] {
     }
     .tab-go .ellipsis {
       max-width: 20cqw;
+    }
+    .finch {
+      width: clamp(88px, 27cqw, 154px);
+      margin: 0;
+    }
+    .inbox-head h1 {
+      font-size: 34px;
+    }
+    .triage-count {
+      font-size: 13px;
+      margin-top: 2px;
+    }
+    .triage-list {
+      padding-inline: 12px;
+    }
+    .inbox-head .controls > .btn {
+      font-size: 0;
+      gap: 0;
+      padding-inline: 9px;
     }
     .inbox-head:not(.triage-head) .controls {
       flex-wrap: wrap;
@@ -266,10 +307,11 @@ html[data-chatgpt] {
       direction: rtl;
       text-align: left;
     }
-    /* Keep triageWindow's 65px row height and all three actions. */
+    /* Keep triageWindow's fixed row height and all three actions. */
     .triage-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(84px, max-content);
+      padding-inline: 4px 0;
       grid-template-rows: 1fr 1fr;
       gap: 0 6px;
     }
@@ -290,6 +332,7 @@ html[data-chatgpt] {
       grid-area: 2 / 2;
     }
     .triage-act {
+      min-width: 0;
       grid-area: 1 / 2;
     }
     .pr-header {
@@ -300,7 +343,7 @@ html[data-chatgpt] {
       gap: 6px;
     }
     .pr-heading h1 {
-      font-size: 15px;
+      font-size: 27px;
     }
     .pr-heading .btn {
       font-size: 12px;
@@ -308,6 +351,8 @@ html[data-chatgpt] {
       gap: 4px;
     }
     .code-view {
+      margin: 0 5px 5px;
+      border-radius: 8px;
       --diffs-min-number-column-width: 30px;
       --diffs-font-size: 12px;
     }
@@ -354,13 +399,6 @@ html[data-chatgpt] {
     .inbox-head {
       padding: 10px 12px;
     }
-    .inbox-head h1 {
-      font-size: 18px;
-    }
-    .titlebar .instance {
-      display: none;
-    }
-    .inbox-head .controls > .btn,
     .nav-toolbar > .btn,
     .statusbar .bare:last-child {
       font-size: 0;
@@ -377,7 +415,7 @@ html[data-chatgpt] {
     .pr-info {
       gap: 5px;
     }
-    .pr-heading .status {
+    .pr-topline .status {
       font-size: 0;
       gap: 0;
       padding: 4px;
@@ -385,8 +423,23 @@ html[data-chatgpt] {
     .review-nav nav > button {
       padding-inline: 4px;
     }
-    .review-nav .toggle-chat {
-      padding-inline: 5px;
+    .pr-topline .author-by {
+      max-width: 25cqw;
+    }
+    .metadata .branch {
+      gap: 0;
+      flex: none;
+      width: 20px;
+    }
+    .metadata .branch::before,
+    .metadata .branch > :not(:first-child) {
+      display: none;
+    }
+    .sheet .description > .markdown {
+      font-size: 14px;
+    }
+    .timeline-title h3 {
+      font-size: 27px;
     }
     .timeline .segment button {
       padding-inline: 5px;
@@ -444,9 +497,6 @@ html[data-chatgpt] {
       gap: 5px;
       padding-inline: 8px;
     }
-    .metadata .branch > :not(:first-child) {
-      display: none;
-    }
     .diff-toolbar .segment button {
       font-size: 0;
       gap: 0;
@@ -456,7 +506,10 @@ html[data-chatgpt] {
     }
   }
   @container perch (max-width: 340px) {
-    .review-nav .toggle-chat {
+    .pr-heading .toggle-chat span {
+      display: none;
+    }
+    .pr-heading .toggle-chat {
       font-size: 0;
       gap: 0;
       padding-inline: 8px;

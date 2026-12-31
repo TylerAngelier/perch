@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { command, useApp } from '../core'
 import { Dialog } from '../components'
-import { key, parseRef } from '../../shared/domain'
+import { key, parseRef, pullPage } from '../../shared/domain'
 
 export function Palette({ mode, close }: { mode: 'commands' | 'open'; close: () => void }) {
   const { open, prefs, recent, inbox, profile } = useApp()
@@ -41,7 +41,7 @@ export function Palette({ mode, close }: { mode: 'commands' | 'open'; close: () 
       ? ([
           ['files', 'Files changed', FileDiff, '2'],
           ['overview', 'Overview', Layers, '1'],
-          ['discussion', 'Discussion', MessageSquare, '3'],
+          ['discussion', 'Jump to discussion in Overview', MessageSquare, '3'],
           ['checks', 'Checks', SquareCheck, '4'],
           ['finish', 'Finish review', Check, '⌘ ⇧ ↵'],
           ['find', 'Search this diff', Search, '⌘ F'],
@@ -76,7 +76,7 @@ export function Palette({ mode, close }: { mode: 'commands' | 'open'; close: () 
       ? [
           {
             name: 'Open ' + target.repo + ' #' + target.number,
-            run: () => open(target),
+            run: () => open(target, pullPage(text) ?? 'overview'),
             icon: GitPullRequest,
             info: '↵',
           },

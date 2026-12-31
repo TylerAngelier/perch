@@ -49,6 +49,7 @@ type Notice = {
 export type Landing =
   | 'codex'
   | 'drafts'
+  | 'files'
   | 'overview'
   | 'discussion'
   | 'checks'
@@ -200,13 +201,16 @@ export function usePublisher(ref: Ref) {
     })
   return { write, pending }
 }
-export function useComposer(ref: Ref, id: string, initial = '') {
+export function useComposer(ref: Ref, id: string, initial = '', restore = true) {
   const { toast } = useApp()
   const { repo, number } = ref
   const scope = JSON.stringify([repo, number, id])
   const [content, set] = useState<{ scope: string; text: string }>()
   const edits = useRef(0)
   useLayoutEffect(() => {
+    if (!restore) {
+      return
+    }
     let active = true
     const revision = edits.current
     void call('getText', { ref: { repo, number }, id })
@@ -219,7 +223,7 @@ export function useComposer(ref: Ref, id: string, initial = '') {
     return () => {
       active = false
     }
-  }, [repo, number, id, scope, toast])
+  }, [repo, number, id, scope, toast, restore])
   const save = (text: string) => {
     edits.current++
     set({ scope, text })

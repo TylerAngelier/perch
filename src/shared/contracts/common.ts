@@ -59,5 +59,24 @@ export function parseRef(input: string, host = publicHost): Ref | null {
   const result = refSchema.safeParse({ repo: match[2], number: Number(match[3]) })
   return result.success ? result.data : null
 }
-export const urlFor = (ref: Ref, host: string) =>
-  'https://' + host + '/' + ref.repo + '/pull/' + ref.number
+// Inspect the path only after parseRef has accepted this PR on the configured host.
+export function pullPage(input: string) {
+  const path = input.trim().split(/[?#]/, 1)[0]
+  const page = path?.match(/\/pull\/[1-9]\d*\/([^/]+)/i)?.[1]?.toLowerCase()
+  return page === 'files' || page === 'checks' ? page : undefined
+}
+const pullPath = (ref: Ref) => '/' + ref.repo + '/pull/' + ref.number
+export const urlFor = (ref: Ref, host: string) => 'https://' + host + pullPath(ref)
+
+// ChatGPT and agent Markdown can supply only a path. Check the original
+// reference and the browser's normalized destination before opening either.
+export function parsePullLink(input: string, host: string) {
+  const href = input.startsWith('/') ? 'https://' + host + input : input
+  const ref = parseRef(href, host)
+  const url = URL.parse(href)
+  if (!ref || url?.protocol !== 'https:' || url.host !== host) {
+    return null
+  }
+  const path = pullPath(ref)
+  return url.pathname === path || url.pathname.startsWith(path + '/') ? { ref, url: url.href } : null
+}

@@ -2,11 +2,11 @@
   container-type: inline-size;
 }
 .overview-grid {
-  max-width: 1180px;
+  max-width: 1220px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 235px;
   gap: 33px;
-  padding: 26px 33px 80px;
+  padding: 30px 36px 80px;
   margin: 0 auto;
 }
 .overview-main,
@@ -17,11 +17,11 @@
   min-width: 0;
 }
 .overview-main {
-  gap: 17px;
+  gap: 24px;
 }
 .sheet {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--raised);
   flex-shrink: 0;
@@ -31,14 +31,13 @@
 .sheet-row,
 .commit-line,
 .check-head,
-.check-open,
-.outstanding {
+.check-open {
   display: flex;
   align-items: center;
   gap: 9px;
   padding: 13px 17px;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .sheet-head {
   background: var(--side);
@@ -47,7 +46,7 @@
   min-height: 44px;
 }
 .sheet-head h3 {
-  font-size: 13px;
+  font-size: 15px;
 }
 .sheet-head .icon-btn,
 .sheet .commit-line .icon-btn {
@@ -55,22 +54,20 @@
   width: 23px;
 }
 .sheet .description {
-  padding: 18px 20px;
+  padding: 20px 22px;
 }
 .sheet .description > .markdown {
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.7;
 }
 .sheet-row,
-.commit-line,
-.outstanding {
+.commit-line {
   width: 100%;
   gap: 12px;
   text-align: left;
   justify-content: flex-start;
 }
-.sheet-row,
-.outstanding {
+.sheet-row {
   white-space: normal;
 }
 .sheet-row strong {
@@ -78,8 +75,7 @@
 }
 .sheet-row + .sheet-row,
 .sheet-row + .commit-line,
-.commit-line + .commit-line,
-.outstanding + .sheet-row {
+.commit-line + .commit-line {
   border-top: 1px solid var(--line);
 }
 .sheet-row > svg:not(.ci, .warn),
@@ -88,26 +84,11 @@
 }
 button.sheet-row:hover,
 .commit-line:hover,
-.outstanding:hover,
 .check-head:hover {
   background: var(--side);
 }
 .readiness p {
   margin-top: 3px;
-}
-.outstanding {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 435;
-  padding: 3px 17px 9px 46px;
-  gap: 14px;
-  justify-content: space-between;
-}
-.outstanding .mono {
-  color: var(--accent);
-  max-width: 40%;
-  flex-shrink: 0;
-  font-size: 11.5px;
 }
 .commit-line {
   padding: 10px 16px;
@@ -131,7 +112,7 @@ button.sheet-row:hover,
   color: var(--accent);
 }
 .meta-panel {
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 0;
 }
 .meta-panel section {
@@ -148,14 +129,14 @@ button.sheet-row:hover,
   flex-shrink: 0;
 }
 .meta-panel h4 {
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .meta-panel .link {
   align-self: flex-start;
   font-size: 12px;
 }
 .reviewer {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .branch-pill {
@@ -167,7 +148,7 @@ button.sheet-row:hover,
   flex-shrink: 1;
 }
 .branch-pill code {
-  font-size: 11px;
+  font-size: 12px;
   direction: rtl;
   unicode-bidi: plaintext;
   text-align: left;
@@ -254,8 +235,8 @@ button.sheet-row:hover,
   max-height: 58vh;
   white-space: pre;
   font: 12px/1.6 var(--mono);
-  background: #141920;
-  color: #dce5fa;
+  background: var(--code-bg);
+  color: var(--code-fg);
   padding: 15px 16px;
   border-radius: 8px;
   margin-top: 10px;
@@ -276,8 +257,5 @@ button.sheet-row:hover,
   }
   .meta-panel section {
     padding: 5px 0 12px;
-  }
-  .outstanding {
-    padding-left: 18px;
   }
 }

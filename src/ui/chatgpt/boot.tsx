@@ -22,16 +22,31 @@ export async function boot(workerReady: Promise<string | undefined>) {
   const fileInput = Promise.withResolvers<unknown>()
   extensions.onNavigate = ({ url }) => navigate(url)
   extensions.deepLink.onDeepLink(navigate)
+  let inputURL: string | undefined
   app.ontoolinput = (params) => {
     if (fileView) {
       fileInput.resolve(params.arguments)
+    } else if (typeof params.arguments?.url === 'string') {
+      inputURL = params.arguments.url
     }
   }
-  app.ontoolresult = ({ structuredContent }) => {
+  app.ontoolresult = ({ structuredContent, isError }) => {
     if (fileView) {
       fileInput.resolve(structuredContent)
-    } else if (typeof structuredContent?.url === 'string') {
-      navigate(structuredContent.url)
+      return
+    }
+    const url = structuredContent?.url ?? inputURL
+    inputURL = undefined
+    if (isError) {
+      navigate(null)
+    } else if (typeof url === 'string') {
+      navigate(url)
+    } else if (app.getHostContext()?.toolInfo?.tool.name === 'perch_link') {
+      // A path-only opener is safe to use after its tool has succeeded.
+      const path = extensions.deepLink.getCurrent()?.url
+      if (path && path !== '/') {
+        navigate(path, 'initial')
+      }
     }
   }
   function update() {
@@ -79,7 +94,16 @@ export async function boot(workerReady: Promise<string | undefined>) {
     createRoot(root).render(<PatchViewer extensions={extensions} file={file} worker={worker} />)
   } else {
     const initial = extensions.deepLink.getCurrent()?.url
-    if (initial && initial !== '/') {
+    // A tool opener knows the full origin and may still reject this link.
+    // A client that provides just a path can resolve it on the selected host.
+    const opener = app.getHostContext()?.toolInfo?.tool.name
+    if (
+      initial &&
+      initial !== '/' &&
+      !inputURL &&
+      opener !== 'perch_link' &&
+      opener !== 'perch_open_review'
+    ) {
       navigate(initial, 'initial')
     }
     await import('../app')

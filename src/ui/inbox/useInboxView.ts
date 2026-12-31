@@ -6,7 +6,7 @@ import { useApp, useCommand } from '../core'
 import { views, requestViews } from './views'
 
 export function useInboxView(visible: boolean) {
-  const { prefs, save, confirm } = useApp()
+  const { prefs, save, confirm, inbox } = useApp()
   const [view, setView] = useState<View>(prefs.lastView === 'saved' ? 'mine' : prefs.lastView)
   const [saved, setSaved] = useState<number>()
   const [text, setText] = useState('')
@@ -36,6 +36,12 @@ export function useInboxView(visible: boolean) {
     search.current?.select()
   }
   useCommand((n, value) => {
+    if (n === 'inboxView' && (value === 'conversations' || value === 'inbox')) {
+      if (!visible) {
+        inbox()
+      }
+      choose(value)
+    }
     if (n === 'searchQuery') {
       choose('search', value)
       setTimeout(focusSearch)

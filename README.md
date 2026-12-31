@@ -31,7 +31,7 @@ Enter your domain under **Settings → GitHub → GitHub host**, or pick one of 
 
 ### Try a two-minute review
 
-Open a PR you have permission to review. Select a few changed lines and choose **Comment**. Write a question about the change, then open **Finish review** to preview the draft. Leave it in **Local drafts** or discard it. Nothing is posted until you submit the review.
+Open a PR you have permission to review. Read the description and discussion on **Overview**, then choose **Files**. Select a few changed lines and choose **Comment**. Write a question about the change, then open **Finish review** to preview the draft. Leave it in **Local drafts** or discard it. Nothing is posted until you submit the review.
 
 To try Codex on code you're allowed to share, select the lines, choose **Ask Codex**, then **Start Codex review**. Try this prompt.
 
@@ -72,12 +72,14 @@ The other sidebar views keep their existing search controls.
 
 ## Read and publish
 
+A PR opens on **Overview**. Read the description and the discussion in one place, including review summaries, replies and resolved or outdated threads. Press **3** to jump to the discussion and **1** to return to the description. A link to **Files** or **Checks** opens that view directly.
+
+- **Overview** also shows reviewers, review status and commits. Edit the PR, request reviews, change draft status, close, reopen or merge where your permissions and repository rules allow.
 - **Files** uses [Pierre Diffs](https://diffs.com). Switch between split and unified views, compare words, expand context, hide whitespace changes, filter the file tree and search patches. Compare images side by side or drag the wipe control. Press **V** to mark the current file viewed and advance immediately. Perch syncs changes to GitHub after two seconds of inactivity or eight seconds of continuous marking.
 - **Comment on a block** by dragging over the code or the line numbers, then choosing **Comment**. You can also drag the **+** to open the editor immediately, or click line 10 and Shift-click 17. From a file’s **… → Comment on lines…**, enter `10-17`, choose **Old** or **New**, and check the preview. GitHub comments need a single side and a continuous block within a diff hunk.
 - **Suggest** starts with the selected lines. Private notes stay out of submissions and Perch's Codex context tools. A selected commit is useful for inspection. Switch back to the full PR to publish inline feedback.
 - **Finish review** lets you select drafts, add a summary and preview the exact review. You decide whether to comment, approve or request changes. On your own PR you can comment. If a GitHub web review is already pending, finish or discard it there first.
-- **Discussion** includes comments, review summaries, replies and resolved or outdated threads. **Checks** shows statuses, jobs, annotations and available GitHub Actions logs. Reruns, replies and standalone posts are separate GitHub actions.
-- **Overview** includes the description, reviewers and commits. Edit the PR, request reviews, change draft status, close, reopen or merge where your permissions and repository rules allow.
+- **Checks** shows statuses, jobs, annotations and available GitHub Actions logs. Reruns, replies and standalone posts are separate GitHub actions.
 - When the head changes, Perch keeps the diff you were reading until you choose **Load latest**. Review old drafts against the new code and reattach them to the right lines. Perch checks the head and anchors again before publishing.
 
 ### Trace a change through the repository
@@ -134,7 +136,7 @@ Perch stores GitHub.com data under `~/Library/Application Support/Perch/accounts
 | ⌘O · ⌘K · ⌘1 | Open a PR · Commands · Inbox |
 | J / K · Return · R | In Inbox, select the next or previous PR, open it or follow its suggested action |
 | P · S · / | In Inbox, pin or unpin, snooze or wake, and focus the filter |
-| 1 · 2 · 3 · 4 | Overview · Files · Discussion · Checks |
+| 1 · 2 · 3 · 4 | Overview · Files · Jump to discussion · Checks |
 | J / K · N / P | Next / previous file · Next / previous hunk |
 | F · ⌘F · B | Filter file tree · Search diff · Toggle tree |
 | ⌘P · ⌘T | Quick open · Search symbols |

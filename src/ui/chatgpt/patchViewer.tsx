@@ -1,3 +1,4 @@
+import { codeTheme, codeLineHeight } from '../diff/appearance'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   OpenAIExtensions,
@@ -177,7 +178,7 @@ function PatchDocument({ extensions, file, worker }: Props) {
       className="code-view"
       items={items}
       options={{
-        theme: { light: 'github-light', dark: 'github-dark' },
+        theme: codeTheme,
         themeType: theme,
         diffStyle: style,
         overflow: wrap ? 'wrap' : 'scroll',
@@ -188,7 +189,7 @@ function PatchDocument({ extensions, file, worker }: Props) {
         tokenizeMaxLineLength: 5000,
         tokenizeMaxLength: 1_200_000,
         maxLineDiffLength: 1400,
-        itemMetrics: { lineHeight: 21 },
+        itemMetrics: { lineHeight: codeLineHeight },
         layout: { paddingTop: 0, paddingBottom: 28, gap: 0 },
       }}
     />
@@ -292,7 +293,7 @@ function PatchDocument({ extensions, file, worker }: Props) {
                 highlighterOptions={{
                   preferredHighlighter: 'shiki-js',
                   useTokenTransformer: true,
-                  theme: { light: 'github-light', dark: 'github-dark' },
+                  theme: codeTheme,
                   lineDiffType: 'word-alt',
                 }}
               >

@@ -25,7 +25,7 @@ import { IconBtn, Menu, MenuItem, Resize } from '../components'
 import { useReview } from '../reviewContext'
 import { imagePath } from './model'
 
-const rowHeight = 30
+const rowHeight = 34
 const overscan = 12
 // Tree rows have a fixed height. Keep the rendered window bounded even for
 // a 3,000-file PR, and scroll only when the active row leaves the viewport.
@@ -129,40 +129,37 @@ function flatten(root: Dir, collapsed: Set<string>) {
   visit(root, 0)
   return result
 }
-const colors: Record<string, string> = {
-  ts: '#2672c6',
-  tsx: '#2285bd',
-  js: '#ae7906',
-  jsx: '#b17906',
-  mjs: '#b17906',
-  css: '#8456b1',
-  html: '#c7552e',
-  go: '#188da5',
-  rs: '#b55f41',
-  py: '#4a85ad',
-  rb: '#be3a46',
-  java: '#ca6844',
-  kt: '#9161c7',
-  md: '#557285',
-  sh: '#27856a',
-  swift: '#e05f34',
-  json: '#a87a32',
-  yml: '#b7586c',
-  yaml: '#b7586c',
-}
+const codeExtensions = new Set([
+  'ts',
+  'tsx',
+  'js',
+  'jsx',
+  'mjs',
+  'css',
+  'html',
+  'go',
+  'rs',
+  'py',
+  'rb',
+  'java',
+  'kt',
+  'sh',
+  'swift',
+  'yml',
+  'yaml',
+])
 export function FileSymbol({ path }: { path: string }) {
   const ext = path.split('.').at(-1)?.toLowerCase() || ''
-  const color = colors[ext]
   const Icon = imagePath(path)
     ? FileImage
     : ext === 'json'
       ? FileJson2
       : ext === 'md' || ext === 'txt'
         ? FileText
-        : color
+        : codeExtensions.has(ext)
           ? FileCode2
           : File
-  return <Icon className="type-icon" size={15} style={{ color: color || 'var(--muted)' }} />
+  return <Icon className="type-icon" size={15} />
 }
 export function Tree({
   items,
@@ -259,7 +256,7 @@ export function Tree({
       />
       <div className="file-tree-head">
         <div className="row">
-          <h4 className="grow">Files</h4>
+          <h4 className="grow">Changed files</h4>
           {scope.kind === 'full' && (
             <span className="tiny muted">
               {seen} / {items.length} viewed
